@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 264 48" width="264" height="48" role="img" aria-label="NiniAnimeNox">
+  <defs>
+    <linearGradient id="noxRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff5e6c"/>
+      <stop offset="100%" stop-color="#e11d48"/>
+    </linearGradient>
+    <linearGradient id="noxGold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <!-- Emblem: Night-Fox Prism + Play Core -->
+  <g transform="translate(2,4)">
+    <rect x="0" y="0" width="40" height="40" rx="11" fill="#181c26" stroke="#2c3242" stroke-width="1.5"/>
+    <!-- Left & Right stylized kitsune ears / angular night wings -->
+    <path d="M9 12 L15 20 L9 28 Z" fill="url(#noxRed)"/>
+    <path d="M31 12 L25 20 L31 28 Z" fill="#2d3446"/>
+    <!-- Central sharp play-blade / N monogram -->
+    <path d="M13 10 L30 20 L13 30 L16.8 20 Z" fill="url(#noxRed)"/>
+    <!-- Subtle warm spark dot -->
+    <circle cx="31" cy="10" r="2.6" fill="url(#noxGold)"/>
+  </g>
+  <!-- Crisp Editorial Wordmark -->
+  <text x="52" y="31" font-family="'Montserrat','Inter',ui-sans-serif,system-ui,sans-serif" font-size="22" font-weight="800" letter-spacing="-0.4">
+    <tspan fill="#f5f6fa">Nini</tspan><tspan fill="#b8c0d4" font-weight="600">Anime</tspan><tspan fill="#ff4757">Nox</tspan>
+  </text>
+</svg>

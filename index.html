@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NiniAnimeNox — Watch Live & Download Hindi Dubbed Anime</title>
+<link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header id="site-header">
+  <div class="h-inner">
+    <div class="h-left">
+      <button class="h-menu" id="menu-btn" type="button" aria-label="Open menu"><span class="mater-icons">menu</span></button>
+      <a class="logo-link" href="index.html"><img src="assets/img/logo.svg" alt="NiniAnimeNox"></a>
+      <nav class="h-nav" aria-label="Main navigation">
+        <a href="index.html" class="active">Home</a>
+        <a href="search.html?watch=1" class="nav-live"><span class="live-dot"></span>Live Watch</a>
+        <a href="search.html?status=Ongoing">Ongoing</a>
+        <a href="search.html?status=Anime%20Movies">Movies</a>
+        <a href="az-list.html">A-Z Index</a>
+        <a href="search.html">Browse</a>
+      </nav>
+    </div>
+    <div class="h-right">
+      <div class="h-search">
+        <form action="search.html" autocomplete="off">
+          <span class="mater-icons s-ico">search</span>
+          <input id="search-input" type="text" name="q" aria-label="Search anime" placeholder="Search 370+ Hindi anime...">
+          <a class="s-filter" href="search.html"><svg viewBox="0 0 24 24"><path d="M21.25 12H8.895m-4.361 0H2.75m18.5 6.607h-5.748m-4.361 0H2.75m18.5-13.214h-3.105m-4.361 0H2.75m13.214 2.18a2.18 2.18 0 1 0 0-4.36a2.18 2.18 0 0 0 0 4.36Zm-9.25 6.607a2.18 2.18 0 1 0 0-4.36a2.18 2.18 0 0 0 0 4.36Zm6.607 6.608a2.18 2.18 0 1 0 0-4.361a2.18 2.18 0 0 0 0 4.36Z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>Filter</span></a>
+          <div class="h-dropdown" id="search-dropdown">
+            <div class="items" id="dd-items"></div>
+            <a class="sr-viewall" id="dd-viewall" href="search.html">View all results <span class="mater-icons">arrow_forward</span></a>
+          </div>
+        </form>
+      </div>
+      <button class="icon-btn h-search-btn" id="m-search-btn" type="button" aria-label="Search"><span class="mater-icons">search</span></button>
+      <button class="icon-btn" id="random-anime" type="button" title="Random anime" aria-label="Random anime"><span class="mater-icons">shuffle</span></button>
+      <button class="wl-btn" id="wl-open" type="button">
+        <span class="mater-icons">bookmark</span>
+        <span class="wl-label">Watchlist</span>
+        <span class="wl-count" id="wl-count">0</span>
+      </button>
+    </div>
+  </div>
+  <div class="h-msearch" id="m-search">
+    <form id="m-search-form"><input id="m-search-input" type="text" name="q" aria-label="Search anime" placeholder="Search 370+ Hindi anime..."></form>
+  </div>
+</header>
+<div class="drawer-overlay" id="drawer-overlay"></div>
+<nav class="drawer" id="drawer" aria-label="Browse menu">
+  <div class="drawer-head">
+    <h3>Browse NiniAnimeNox</h3>
+    <button class="drawer-close" type="button" data-close-drawer aria-label="Close"><span class="mater-icons">close</span></button>
+  </div>
+  <ul class="drawer-nav">
+    <li><a href="index.html"><span>Home</span></a></li>
+    <li><a href="search.html?watch=1"><span>Live Watch Online</span><span class="badge-mini">182</span></a></li>
+    <li><a href="search.html?orderby=date"><span>Latest Releases</span></a></li>
+    <li><a href="az-list.html"><span>A-Z Anime Index</span><span class="badge-mini">370</span></a></li>
+    <li><a href="search.html?status=Ongoing"><span>Ongoing Series</span></a></li>
+    <li><a href="search.html?status=Completed"><span>Completed Series</span></a></li>
+    <li><a href="search.html?status=Anime%20Movies"><span>Anime Movies</span></a></li>
+    <li><a href="search.html?status=Fan%20Dubbed"><span>Fan Dubbed</span></a></li>
+    <li><a href="search.html?status=Doraemon%20Movies%20Hindi%20Dubbed"><span>Doraemon Movies</span></a></li>
+    <li><a href="index.html#schedule-section"><span>Release Schedule</span></a></li>
+  </ul>
+  <div class="drawer-sec-title">Genres</div>
+  <ul class="drawer-genres">
+    <li><a href="search.html?genre=Action">Action</a></li>
+<li><a href="search.html?genre=Adult">Adult</a></li>
+<li><a href="search.html?genre=Adult%20Cast">Adult Cast</a></li>
+<li><a href="search.html?genre=Adventure">Adventure</a></li>
+<li><a href="search.html?genre=Animation">Animation</a></li>
+<li><a href="search.html?genre=Anthropomorphic">Anthropomorphic</a></li>
+<li><a href="search.html?genre=Award%20Winning">Award Winning</a></li>
+<li><a href="search.html?genre=Boys%20Love">Boys Love</a></li>
+<li><a href="search.html?genre=Comedy">Comedy</a></li>
+<li><a href="search.html?genre=Crime">Crime</a></li>
+<li><a href="search.html?genre=Crossdressing">Crossdressing</a></li>
+<li><a href="search.html?genre=Delinquents">Delinquents</a></li>
+<li><a href="search.html?genre=Drama">Drama</a></li>
+<li><a href="search.html?genre=Ecchi">Ecchi</a></li>
+<li><a href="search.html?genre=Family">Family</a></li>
+<li><a href="search.html?genre=Fantasy">Fantasy</a></li>
+<li><a href="search.html?genre=Girls%20Love">Girls Love</a></li>
+<li><a href="search.html?genre=Gore">Gore</a></li>
+<li><a href="search.html?genre=Gourmet">Gourmet</a></li>
+<li><a href="search.html?genre=Harem">Harem</a></li>
+<li><a href="search.html?genre=Hentai">Hentai</a></li>
+<li><a href="search.html?genre=High%20Stakes%20Game">High Stakes Game</a></li>
+<li><a href="search.html?genre=Historical">Historical</a></li>
+<li><a href="search.html?genre=Horror">Horror</a></li>
+<li><a href="search.html?genre=Isekai">Isekai</a></li>
+<li><a href="search.html?genre=Josei">Josei</a></li>
+<li><a href="search.html?genre=Love%20Polygon">Love Polygon</a></li>
+<li><a href="search.html?genre=Magical%20Sex%20Shift">Magical Sex Shift</a></li>
+<li><a href="search.html?genre=Martial%20Arts">Martial Arts</a></li>
+<li><a href="search.html?genre=Mecha">Mecha</a></li>
+<li><a href="search.html?genre=Medical">Medical</a></li>
+<li><a href="search.html?genre=Military">Military</a></li>
+<li><a href="search.html?genre=Music">Music</a></li>
+<li><a href="search.html?genre=Mystery">Mystery</a></li>
+<li><a href="search.html?genre=Mythology">Mythology</a></li>
+<li><a href="search.html?genre=Otaku%20Culture">Otaku Culture</a></li>
+<li><a href="search.html?genre=Parody">Parody</a></li>
+<li><a href="search.html?genre=Psychological">Psychological</a></li>
+<li><a href="search.html?genre=Racing">Racing</a></li>
+<li><a href="search.html?genre=Reincarnation">Reincarnation</a></li>
+<li><a href="search.html?genre=Romance">Romance</a></li>
+<li><a href="search.html?genre=Samurai">Samurai</a></li>
+<li><a href="search.html?genre=School">School</a></li>
+<li><a href="search.html?genre=Sci-Fi">Sci-Fi</a></li>
+<li><a href="search.html?genre=Seinen">Seinen</a></li>
+<li><a href="search.html?genre=Shoujo">Shoujo</a></li>
+<li><a href="search.html?genre=Shounen">Shounen</a></li>
+<li><a href="search.html?genre=Sports">Sports</a></li>
+<li><a href="search.html?genre=Strategy%20Game">Strategy Game</a></li>
+<li><a href="search.html?genre=Super%20Power">Super Power</a></li>
+<li><a href="search.html?genre=Supernatural">Supernatural</a></li>
+<li><a href="search.html?genre=Survival">Survival</a></li>
+<li><a href="search.html?genre=Suspense">Suspense</a></li>
+<li><a href="search.html?genre=Thriller">Thriller</a></li>
+<li><a href="search.html?genre=Time%20Travel">Time Travel</a></li>
+<li><a href="search.html?genre=Urban%20Fantasy">Urban Fantasy</a></li>
+<li><a href="search.html?genre=Vampire">Vampire</a></li>
+<li><a href="search.html?genre=Video%20Game">Video Game</a></li>
+<li><a href="search.html?genre=Western">Western</a></li>
+  </ul>
+</nav>
+<aside class="drawer" id="wl-drawer" aria-label="Saved Watchlist">
+  <div class="drawer-head">
+    <h3>My Watchlist</h3>
+    <button class="drawer-close" type="button" data-close-drawer aria-label="Close"><span class="mater-icons">close</span></button>
+  </div>
+  <div id="wl-list"></div>
+</aside>
+
+<main class="container">
+  <section class="hero-wrap">
+    <div class="hero-card">
+      <div id="sp-stage"></div>
+      <div class="sp-controls">
+        <div class="sp-dots" id="sp-dots"></div>
+        <div class="sp-arrows">
+          <button id="sp-prev" type="button" aria-label="Previous slide"><span class="mater-icons">chevron_left</span></button>
+          <button id="sp-next" type="button" aria-label="Next slide"><span class="mater-icons">chevron_right</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="quick-ribbon" aria-label="Quick filters">
+    <a class="q-chip q-primary" href="search.html?watch=1"><span class="live-dot"></span>Live Watch Ready <span class="cnt">182</span></a>
+    <a class="q-chip" href="search.html">All Anime <span class="cnt">370</span></a>
+    <a class="q-chip" href="search.html?status=Ongoing">Ongoing</a>
+    <a class="q-chip" href="search.html?status=Completed">Completed</a>
+    <a class="q-chip" href="search.html?status=Anime%20Movies">Anime Movies</a>
+    <a class="q-chip" href="search.html?genre=Action">Action</a>
+    <a class="q-chip" href="search.html?genre=Fantasy">Fantasy</a>
+    <a class="q-chip" href="search.html?genre=Isekai">Isekai</a>
+    <a class="q-chip" href="search.html?genre=Romance">Romance</a>
+    <a class="q-chip" href="search.html?genre=Shounen">Shounen</a>
+    <a class="q-chip" href="search.html?genre=Adventure">Adventure</a>
+  </nav>
+
+  <section class="sec-block">
+    <div class="sec-head">
+      <div class="sec-head-l"><span class="sec-bar"></span><h2>Trending on NiniAnimeNox</h2></div>
+      <div class="sec-actions">
+        <button class="rail-btn" id="trend-prev" type="button" aria-label="Scroll left"><span class="mater-icons">chevron_left</span></button>
+        <button class="rail-btn" id="trend-next" type="button" aria-label="Scroll right"><span class="mater-icons">chevron_right</span></button>
+      </div>
+    </div>
+    <div class="rail-strip" id="trend-strip"></div>
+  </section>
+
+  <section class="sec-block">
+    <div class="sec-head">
+      <div class="sec-head-l"><span class="sec-bar"></span><h2>Latest Hindi Dubbed Releases</h2></div>
+      <div class="sec-actions">
+        <a class="sec-link" href="search.html?orderby=date">View All <span class="mater-icons">arrow_forward</span></a>
+      </div>
+    </div>
+    <div class="anime-grid" id="latest-grid"></div>
+  </section>
+
+  <section class="sec-block">
+    <div class="sec-head">
+      <div class="sec-head-l"><span class="sec-bar"></span><h2>Live Watch Online</h2><span class="sec-sub">Direct streaming &amp; download packs</span></div>
+      <div class="sec-actions">
+        <a class="sec-link" href="search.html?watch=1">All 182 Live Streams <span class="mater-icons">arrow_forward</span></a>
+      </div>
+    </div>
+    <div class="live-showcase" id="live-showcase"></div>
+  </section>
+
+  <section class="share-panel">
+    <div>
+      <span class="t1">Share NiniAnimeNox with friends</span>
+      <span class="t2">Bookmark this hub for instant Hindi dubbed live streams and downloads</span>
+    </div>
+    <div class="share-button" id="share-buttons"></div>
+  </section>
+
+  <section class="sec-block" id="schedule-section">
+    <div class="sec-head">
+      <div class="sec-head-l"><span class="sec-bar"></span><h2>Upcoming Episode Schedule</h2></div>
+    </div>
+    <div class="schedule-card" id="anime-widget"></div>
+  </section>
+</main>
+<footer id="site-footer">
+  <div class="f-in">
+    <div class="f-grid">
+      <div class="f-brand">
+        <a href="index.html"><img src="assets/img/logo.svg" alt="NiniAnimeNox"></a>
+        <p>NiniAnimeNox is your curated Hindi dubbed anime directory for live online streaming links and fast multi-quality downloads.</p>
+      </div>
+      <div class="f-col">
+        <h4>Explore</h4>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="search.html?watch=1">Live Watch Stream (182)</a></li>
+          <li><a href="search.html?orderby=date">Latest Uploads</a></li>
+          <li><a href="search.html?orderby=popular">Most Popular</a></li>
+        </ul>
+      </div>
+      <div class="f-col">
+        <h4>Categories</h4>
+        <ul>
+          <li><a href="search.html?status=Ongoing">Ongoing Anime</a></li>
+          <li><a href="search.html?status=Completed">Completed Anime</a></li>
+          <li><a href="search.html?status=Anime%20Movies">Anime Movies</a></li>
+          <li><a href="az-list.html">A-Z Complete Index</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="f-az">
+      <div class="f-az-head"><strong>A-Z Directory</strong><span>Browse Hindi dubbed anime alphabetically</span></div>
+      <ul>
+        <li><a href="az-list.html">All</a></li>
+        <li><a href="az-list.html?letter=0-9">0-9</a></li>
+        <li><a href="az-list.html?letter=A" data-letter="A">A</a></li>
+<li><a href="az-list.html?letter=B" data-letter="B">B</a></li>
+<li><a href="az-list.html?letter=C" data-letter="C">C</a></li>
+<li><a href="az-list.html?letter=D" data-letter="D">D</a></li>
+<li><a href="az-list.html?letter=E" data-letter="E">E</a></li>
+<li><a href="az-list.html?letter=F" data-letter="F">F</a></li>
+<li><a href="az-list.html?letter=G" data-letter="G">G</a></li>
+<li><a href="az-list.html?letter=H" data-letter="H">H</a></li>
+<li><a href="az-list.html?letter=I" data-letter="I">I</a></li>
+<li><a href="az-list.html?letter=J" data-letter="J">J</a></li>
+<li><a href="az-list.html?letter=K" data-letter="K">K</a></li>
+<li><a href="az-list.html?letter=L" data-letter="L">L</a></li>
+<li><a href="az-list.html?letter=M" data-letter="M">M</a></li>
+<li><a href="az-list.html?letter=N" data-letter="N">N</a></li>
+<li><a href="az-list.html?letter=O" data-letter="O">O</a></li>
+<li><a href="az-list.html?letter=P" data-letter="P">P</a></li>
+<li><a href="az-list.html?letter=Q" data-letter="Q">Q</a></li>
+<li><a href="az-list.html?letter=R" data-letter="R">R</a></li>
+<li><a href="az-list.html?letter=S" data-letter="S">S</a></li>
+<li><a href="az-list.html?letter=T" data-letter="T">T</a></li>
+<li><a href="az-list.html?letter=U" data-letter="U">U</a></li>
+<li><a href="az-list.html?letter=V" data-letter="V">V</a></li>
+<li><a href="az-list.html?letter=W" data-letter="W">W</a></li>
+<li><a href="az-list.html?letter=X" data-letter="X">X</a></li>
+<li><a href="az-list.html?letter=Y" data-letter="Y">Y</a></li>
+<li><a href="az-list.html?letter=Z" data-letter="Z">Z</a></li>
+      </ul>
+    </div>
+    <div class="f-bottom">
+      <span>NiniAnimeNox does not host or store any media files on its server. All streams and downloads are linked from third-party services.</span>
+      <span>&copy; 2026 NiniAnimeNox. All rights reserved.</span>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/data.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>

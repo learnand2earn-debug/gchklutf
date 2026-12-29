@@ -1,0 +1,86 @@
+import Link from "next/link";
+import { ALPHABET, LIVE_WATCH_COUNT } from "@/lib/catalog";
+
+export function SiteFooter() {
+  return (
+    <footer id="site-footer">
+      <div className="f-in">
+        <div className="f-grid">
+          <div className="f-brand">
+            <Link href="/">
+              <img src="/assets/img/logo.svg" alt="NiniAnimeNox" />
+            </Link>
+            <p>
+              NiniAnimeNox is your curated Hindi dubbed anime directory for live
+              online streaming links and fast multi-quality downloads.
+            </p>
+          </div>
+          <div className="f-col">
+            <h4>Explore</h4>
+            <ul>
+              <li>
+                <Link href="/">Home</Link>
+              </li>
+              <li>
+                <Link href="/search?watch=1">
+                  Live Watch Stream ({LIVE_WATCH_COUNT})
+                </Link>
+              </li>
+              <li>
+                <Link href="/search?orderby=date">Latest Uploads</Link>
+              </li>
+              <li>
+                <Link href="/search?orderby=popular">Most Popular</Link>
+              </li>
+            </ul>
+          </div>
+          <div className="f-col">
+            <h4>Categories</h4>
+            <ul>
+              <li>
+                <Link href="/search?status=Ongoing">Ongoing Anime</Link>
+              </li>
+              <li>
+                <Link href="/search?status=Completed">Completed Anime</Link>
+              </li>
+              <li>
+                <Link href="/search?status=Anime%20Movies">Anime Movies</Link>
+              </li>
+              <li>
+                <Link href="/az-list">A-Z Complete Index</Link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div className="f-az">
+          <div className="f-az-head">
+            <strong>A-Z Directory</strong>
+            <span>Browse Hindi dubbed anime alphabetically</span>
+          </div>
+          <ul>
+            <li>
+              <Link href="/az-list">All</Link>
+            </li>
+            <li>
+              <Link href="/az-list?letter=0-9">0-9</Link>
+            </li>
+            {ALPHABET.map((letter) => (
+              <li key={letter}>
+                <Link href={`/az-list?letter=${letter}`}>{letter}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="f-bottom">
+          <span>
+            NiniAnimeNox does not host or store any media files on its server. All
+            streams and downloads are linked from third-party services.
+          </span>
+          <span>&copy; 2026 NiniAnimeNox. All rights reserved.</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

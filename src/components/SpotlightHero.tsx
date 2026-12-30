@@ -92,15 +92,10 @@ export function SpotlightHero({ slides }: SpotlightHeroProps) {
                   <p className="sp-syn">{a.synopsis}</p>
                   <div className="sp-actions">
                     {a.watch ? (
-                      <a
-                        className="btn-primary"
-                        href={a.watch}
-                        target="_blank"
-                        rel="nofollow noopener noreferrer"
-                      >
+                      <Link className="btn-primary" href={a.watch}>
                         <span className="mater-icons">play_circle</span>
                         Watch Live Now
-                      </a>
+                      </Link>
                     ) : null}
                     <Link
                       className={a.watch ? "btn-secondary" : "btn-primary"}

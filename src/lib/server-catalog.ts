@@ -1,8 +1,13 @@
 import animesData from "@/data/animes.json";
+import streamsData from "@/data/streams.json";
 import { COLLECTIONS } from "@/lib/catalog";
-import type { AnimeItem } from "@/types/anime";
+import type { AnimeItem, AnimeStream } from "@/types/anime";
 
 const ALL_ANIMES: AnimeItem[] = animesData as AnimeItem[];
+const STREAMS_MAP: Record<string, AnimeStream> = streamsData as Record<
+  string,
+  AnimeStream
+>;
 
 const ANIME_BY_ID: Record<number, AnimeItem> = Object.create(null);
 for (const anime of ALL_ANIMES) {
@@ -17,9 +22,30 @@ export function getAnimeById(id: number): AnimeItem | undefined {
   return ANIME_BY_ID[id];
 }
 
+export function getStreamById(id: number): AnimeStream | undefined {
+  return STREAMS_MAP[String(id)];
+}
+
+export function getAllStreamIds(): number[] {
+  return Object.keys(STREAMS_MAP)
+    .map((k) => parseInt(k, 10))
+    .filter((n) => Number.isFinite(n) && Boolean(ANIME_BY_ID[n]));
+}
+
 export function getSpotlightAnimes(): Pick<
   AnimeItem,
-  "id" | "nt" | "poster" | "watch" | "type" | "dur" | "score" | "status" | "synopsis" | "dlCount" | "aired" | "premiered"
+  | "id"
+  | "nt"
+  | "poster"
+  | "watch"
+  | "type"
+  | "dur"
+  | "score"
+  | "status"
+  | "synopsis"
+  | "dlCount"
+  | "aired"
+  | "premiered"
 >[] {
   return COLLECTIONS.spotlight
     .map((id) => ANIME_BY_ID[id])

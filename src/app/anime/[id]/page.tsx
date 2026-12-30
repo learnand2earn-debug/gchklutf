@@ -108,15 +108,10 @@ export default async function AnimeDetailPage({ params }: PageProps) {
 
               <div className="hero-actions" id="d-watch-box">
                 {anime.watch ? (
-                  <a
-                    className="btn-primary"
-                    href={anime.watch}
-                    target="_blank"
-                    rel="nofollow noopener noreferrer"
-                  >
+                  <Link className="btn-primary" href={anime.watch}>
                     <span className="mater-icons">play_circle</span>
                     Watch Live Now
-                  </a>
+                  </Link>
                 ) : null}
                 {anime.downloads && anime.downloads.length > 0 ? (
                   <a
@@ -196,20 +191,14 @@ export default async function AnimeDetailPage({ params }: PageProps) {
                   Live Stream Ready
                 </h3>
                 <p>
-                  Watch this Hindi dubbed anime online immediately on our linked
-                  streaming player.
+                  Watch this Hindi dubbed anime online immediately on our built-in
+                  NiniAnimeNox player.
                 </p>
               </div>
-              <a
-                className="btn-primary"
-                id="d-stream-go"
-                href={anime.watch}
-                target="_blank"
-                rel="nofollow noopener noreferrer"
-              >
+              <Link className="btn-primary" id="d-stream-go" href={anime.watch}>
                 <span className="mater-icons">play_circle</span>
                 Open Live Player
-              </a>
+              </Link>
             </div>
           ) : null}
 

@@ -113,15 +113,10 @@ export default function HomePage() {
                   {a.views ? ` · ${a.views} views` : ""}
                 </div>
                 <div className="live-row-acts">
-                  <a
-                    className="mini-watch"
-                    href={a.watch}
-                    target="_blank"
-                    rel="nofollow noopener noreferrer"
-                  >
+                  <Link className="mini-watch" href={a.watch}>
                     <span className="mater-icons">play_arrow</span>
                     Watch Live
-                  </a>
+                  </Link>
                   <Link className="mini-dl" href={`/anime/${a.id}#downloads-panel`}>
                     {a.dlCount || 0} Downloads
                   </Link>

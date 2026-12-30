@@ -81,3 +81,21 @@ export interface CollectionsData {
   latest: number[];
   schedule: Record<string, ScheduleEntry[]>;
 }
+
+export interface StreamServer {
+  name: string;
+  url: string;
+  type: string;
+}
+
+export interface StreamEpisode {
+  number: number | string;
+  label: string;
+  key: string;
+  servers: StreamServer[];
+}
+
+export interface AnimeStream {
+  title: string;
+  episodes: StreamEpisode[];
+}

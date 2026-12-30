@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s — NiniAnimeNox",
   },
   description:
-    "Hindi Dubbed Anime Streaming & Download Hub — 370 anime titles, 182 live watch streams, and 1,570+ download links with local posters, A-Z index, advanced filter/search, release schedule, and saved watchlist.",
+    "Hindi Dubbed Anime Streaming & Download Hub — 370 anime titles, 180+ built-in live watch streams with 3,100+ episodes, and 1,570+ download links with local posters, A-Z index, advanced filter/search, release schedule, and saved watchlist.",
   icons: {
     icon: "/assets/img/favicon.svg",
   },

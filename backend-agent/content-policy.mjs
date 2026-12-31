@@ -169,6 +169,33 @@ export const FAKE_OR_NON_ANIME_PATTERNS = [
   /^arabic\s*cartoons/i,
   /\b(deutsch|en\s*français|russian\s*cartoons|chinese\s*cartoons|korean\s*cartoon)\b/i,
   /\b(feue?rwehrmann\s*sam|masha\s*et\s*michka)\b/i,
+  /\bindian\s*anime\s*movie\b/i,
+];
+
+export const HENTAI_TITLE_PATTERNS = [
+  /\bhentai\b/i,
+  /(?:^|[\s([{\-])(?:18\+|21\+|\+18|\+21|r-?18|nsfw|xxx)(?:$|[\s)\]}\-:,!])/i,
+  /🔞/,
+  /\buncenss?ored\b/i,
+  /\bunsensored\b/i,
+  /\b(overflow|itadaki!?\s*seieki|bible\s*black|mankitsu\s*happening|master\s*piece\s*the\s*animation)\b/i,
+  /\b(yoasobi\s*gurashi|adam.?s\s*sweet\s*agony|share\s*house.?s\s*secret\s*rule|taisho\s*era\s*contract\s*marriage)\b/i,
+  /\b(nukitashi|akiba\s*girls|akibakei\s*kanojo|chuhai\s*lips|yowayowa\s*sensei)\b/i,
+  /\b(redo\s*of\s*healer|kaifuku\s*jutsushi|world.?s?\s*end\s*harem|shuumatsu\s*no\s*harem)\b/i,
+  /\b(harem\s*in\s*the\s*labyrinth|isekai\s*meikyuu\s*de\s*harem|immoral\s*guild|futoku\s*no\s*guild)\b/i,
+  /\b(peter\s*grill|kiss\s*x\s*sis|yosuga\s*no\s*sora|high\s*school\s*dxd|testament\s*of\s*sister\s*new\s*devil|shinmai\s*maou)\b/i,
+  /\b(interspecies\s*reviewers|ishuzoku\s*reviewers|super\s*hxeros|queen.?s\s*blade|gushing\s*over\s*magical\s*girls|mahou\s*shoujo\s*ni\s*akogarete)\b/i,
+  /\b(mother\s*of\s*the\s*goddess.?s?\s*dormitory|megami-ryou|vermeil\s*in\s*gold|kinsou\s*no\s*vermeil|qwaser\s*of\s*stigmata|seikon\s*no\s*qwaser)\b/i,
+  /\b(karde\s*to\s*suzu|kaede\s*to\s*suzu|lover\s*in\s*law|pretty\s*x\s*cation|hhh\s*triple|tamashii\s*insert|kimi\s*omou\s*koi|anehame)\b/i,
+  /\b(himawari\s*wa\s*yoru\s*ni\s*saku|fucked\s*by\s*my\s*best\s*friend|kuro\s*gal\s*ni\s*natta|nursing\s*mother|mother.?s\s*warth)\b/i,
+  /\b(maid-san\s*to\s*boin|aheboteochi|aneimo|square\s*sisters|tsuma\s*netori|ryoujoku\s*rinne|ochi\s*mono\s*rpg|ito\s*wo\s*yoru|harem\s*cult|succuba\s*mist)\b/i,
+  /\b(kanjuku\s*body|saishuu\s*chikan|chikan\s*no\s*licence|kara\s*no\s*naka\s*no\s*kotori|kisaku\s*the\s*letch|300\s*en\s*no\s*otsukiai)\b/i,
+  /\b(dokidoki\s*oyako|maid\s*ane|mamahaha|duchess\s*of\s*busty|rakuen\s*shinshoku|3ping\s*lovers|night\s*tail|rennyuu\s*tales|sei\s*yariman)\b/i,
+  /\b(riginetta-san|isekai\s*onsen\s*paradise|gekka\s*bijin|inran\s*jubaku|ane\s*to\s*boin|angelium|nana\s*to\s*kaoru|tsf\s*monogatari|moto\s*yariman)\b/i,
+  /\b(anal\s*sanctuary|inbaku\s*gakuen|school\s*of\s*bondage|discode:\s*ijou\s*seiai|houkago:\s*nureta\s*seifuku|megachu!|oppai\s*life|booby\s*life)\b/i,
+  /\b(jewelry\s*the\s*animation|kagaku\s*na\s*yatsura|my\s*mother\s*the\s*animation|kowaremono\s*risa|otome\s*hime|amanee|netorarezuma|ookami-san\s*wa\s*taberaretai)\b/i,
+  /\b(bikini\s*warrior|my\s*life\s*as\s*inukai|why\s*the\s*hell\s*are\s*you\s*here,\s*teacher|valkyrie\s*drive|chained\s*soldier|mato\s*seihei)\b/i,
+  /\b(school\s*days|tales\s*of\s*wedding\s*rings|shimoneta|monster\s*musume|yuuna\s*and\s*the\s*haunted\s*hot\s*springs)\b/i,
 ];
 
 // International & classic cartoons (non-Indian) so the Cartoon category is accurate & rich
@@ -304,6 +331,21 @@ export function getBlockReason(item) {
   // 4. Fake / spam / live-action non-animated entries
   for (const re of FAKE_OR_NON_ANIME_PATTERNS) {
     if (re.test(nt) || (en && re.test(en))) return "fake-or-non-anime";
+  }
+
+  // 5. Hentai / 18+ / Rx / Uncensored adult anime
+  const statuses = item.statuses || [];
+  const genres = item.genres || [];
+  if (
+    /hentai/i.test(item.status || "") ||
+    statuses.some((s) => /hentai/i.test(s)) ||
+    /\brx\b|hentai/i.test(item.rating || "") ||
+    genres.some((g) => /^(hentai|erotica)$/i.test(g))
+  ) {
+    return "hentai";
+  }
+  for (const re of HENTAI_TITLE_PATTERNS) {
+    if (re.test(nt) || (en && re.test(en))) return "hentai";
   }
 
   return null;

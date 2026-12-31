@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     template: "%s — NiniAnimeNox",
   },
   description:
-    "Hindi Dubbed Anime, Movies & Cartoons Streaming & Download Hub — 5,200+ verified watch & download titles, 320+ built-in HD streams with 7,600+ episodes, and 121,000+ working download links, with Categories, A-Z index, advanced filters, and saved watchlist.",
+    "Hindi Dubbed Anime, Movies & Cartoons Streaming & Download Hub — 5,150+ verified watch & download titles, 316 built-in HD streams with 7,600+ episodes, and 120,000+ working download links, with Categories, A-Z index, advanced filters, and saved watchlist.",
   icons: {
     icon: "/assets/img/favicon.svg",
   },

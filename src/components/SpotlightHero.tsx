@@ -97,13 +97,15 @@ export function SpotlightHero({ slides }: SpotlightHeroProps) {
                         Watch Live Now
                       </Link>
                     ) : null}
-                    <Link
-                      className={a.watch ? "btn-secondary" : "btn-primary"}
-                      href={`/anime/${a.id}#downloads-panel`}
-                    >
-                      <span className="mater-icons">download</span>
-                      Downloads ({a.dlCount || 0})
-                    </Link>
+                    {a.dlCount > 0 ? (
+                      <Link
+                        className={a.watch ? "btn-secondary" : "btn-primary"}
+                        href={`/anime/${a.id}#downloads-panel`}
+                      >
+                        <span className="mater-icons">download</span>
+                        Downloads ({a.dlCount})
+                      </Link>
+                    ) : null}
                     <Link className="btn-secondary" href={`/anime/${a.id}`}>
                       Details <span className="mater-icons">arrow_forward</span>
                     </Link>

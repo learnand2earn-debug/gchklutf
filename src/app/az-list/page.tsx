@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ALPHABET, ANIME_SUMMARIES, letterOf } from "@/lib/catalog";
 import { AnimeCard } from "@/components/AnimeCard";
+import { Pagination } from "@/components/Pagination";
 
 export const metadata: Metadata = {
   title: "A-Z Index",
   description:
     "Complete A-Z alphabetical Hindi dubbed anime directory on NiniAnimeNox.",
 };
+
+const PER_PAGE = 36;
 
 const LETTER_OPTIONS: { key: string; label: string; href: string }[] = [
   { key: "All", label: "All", href: "/az-list" },
@@ -16,19 +19,36 @@ const LETTER_OPTIONS: { key: string; label: string; href: string }[] = [
   ...ALPHABET.map((l) => ({ key: l, label: l, href: `/az-list?letter=${l}` })),
 ];
 
+const SORTED_SUMMARIES = ANIME_SUMMARIES.slice().sort((x, y) =>
+  (x.en || x.nt).localeCompare(y.en || y.nt)
+);
+
 interface AzListPageProps {
-  searchParams: Promise<{ letter?: string }>;
+  searchParams: Promise<{ letter?: string; page?: string }>;
 }
 
 export default async function AzListPage({ searchParams }: AzListPageProps) {
   const sp = await searchParams;
   const letter = sp.letter || "All";
+  const requestedPage = Math.max(1, parseInt(sp.page || "1", 10) || 1);
 
-  const sorted = ANIME_SUMMARIES.slice().sort((x, y) =>
-    (x.en || x.nt).localeCompare(y.en || y.nt)
-  );
   const list =
-    letter === "All" ? sorted : sorted.filter((a) => letterOf(a) === letter);
+    letter === "All"
+      ? SORTED_SUMMARIES
+      : SORTED_SUMMARIES.filter((a) => letterOf(a) === letter);
+
+  const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const currentPage = Math.min(requestedPage, totalPages);
+  const startIdx = (currentPage - 1) * PER_PAGE;
+  const pageItems = list.slice(startIdx, startIdx + PER_PAGE);
+
+  const buildPageHref = (n: number) => {
+    const u = new URLSearchParams();
+    if (letter && letter !== "All") u.set("letter", letter);
+    if (n > 1) u.set("page", String(n));
+    const qs = u.toString();
+    return qs ? `/az-list?${qs}` : "/az-list";
+  };
 
   return (
     <main className="container page-body">
@@ -57,18 +77,25 @@ export default async function AzListPage({ searchParams }: AzListPageProps) {
       </div>
 
       <div className="result-info" id="az-count">
-        {list.length} titles listed
+        Showing {pageItems.length} of {list.length.toLocaleString("en-US")}{" "}
+        titles (Page {currentPage} of {totalPages})
       </div>
 
-      {list.length > 0 ? (
+      {pageItems.length > 0 ? (
         <div className="anime-grid" id="az-grid">
-          {list.map((anime) => (
+          {pageItems.map((anime) => (
             <AnimeCard key={anime.id} anime={anime} />
           ))}
         </div>
       ) : (
         <div className="no-results">No anime found for this letter.</div>
       )}
+
+      <Pagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        buildHref={buildPageHref}
+      />
     </main>
   );
 }

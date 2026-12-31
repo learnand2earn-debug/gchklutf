@@ -1,7 +1,9 @@
-import animesData from "@/data/animes.json";
-import streamsData from "@/data/streams.json";
 import { COLLECTIONS } from "@/lib/catalog";
 import type { AnimeItem, AnimeStream } from "@/types/anime";
+
+// See catalog.ts: avoid TypeScript literal-type inference on the large JSON.
+const animesData = require("@/data/animes.json") as AnimeItem[];
+const streamsData = require("@/data/streams.json") as Record<string, AnimeStream>;
 
 const ALL_ANIMES: AnimeItem[] = animesData as AnimeItem[];
 const STREAMS_MAP: Record<string, AnimeStream> = streamsData as Record<

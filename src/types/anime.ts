@@ -68,6 +68,7 @@ export interface AnimeItem extends AnimeSummary {
   chars?: AnimeCharacter[];
   comments?: AnimeComment[];
   modified?: string;
+  sources?: { siteId: number; name: string; url: string }[];
 }
 
 export interface ScheduleEntry {

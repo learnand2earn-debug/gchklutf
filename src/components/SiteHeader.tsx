@@ -1,29 +1,112 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUI } from "@/context/WatchlistContext";
-import { ANIME_SUMMARIES, normSearchText } from "@/lib/catalog";
 import { SafeImage } from "@/components/SafeImage";
 
-export function SiteHeader() {
+interface SearchHit {
+  id: number;
+  nt: string;
+  poster: string;
+  status: string;
+  watch: string;
+  dlCount: number;
+}
+
+interface SiteHeaderProps {
+  totalCount: number;
+}
+
+function HeaderNavLinks() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const watchParam = searchParams.get("watch");
+  const statusParam = searchParams.get("status");
+
+  const isHome = pathname === "/";
+  const isAz = pathname === "/az-list";
+  const isLive = pathname === "/search" && watchParam === "1";
+  const isOngoing = pathname === "/search" && statusParam === "Ongoing";
+  const isMovies =
+    pathname === "/search" &&
+    (statusParam === "Movie" || statusParam === "Anime Movies");
+  const isBrowse = pathname === "/search" && !isLive && !isOngoing && !isMovies;
+
+  return (
+    <nav className="h-nav" aria-label="Main navigation">
+      <Link href="/" className={isHome ? "active" : undefined}>
+        Home
+      </Link>
+      <Link
+        href="/search?watch=1"
+        className={`nav-live${isLive ? " active" : ""}`}
+      >
+        <span className="live-dot" />
+        Live Watch
+      </Link>
+      <Link
+        href="/search?status=Ongoing"
+        className={isOngoing ? "active" : undefined}
+      >
+        Ongoing
+      </Link>
+      <Link
+        href="/search?status=Movie"
+        className={isMovies ? "active" : undefined}
+      >
+        Movies
+      </Link>
+      <Link href="/az-list" className={isAz ? "active" : undefined}>
+        A-Z Index
+      </Link>
+      <Link href="/search" className={isBrowse ? "active" : undefined}>
+        Browse
+      </Link>
+    </nav>
+  );
+}
+
+function HeaderNavFallback() {
+  return (
+    <nav className="h-nav" aria-label="Main navigation">
+      <Link href="/">Home</Link>
+      <Link href="/search?watch=1" className="nav-live">
+        <span className="live-dot" />
+        Live Watch
+      </Link>
+      <Link href="/search?status=Ongoing">Ongoing</Link>
+      <Link href="/search?status=Movie">Movies</Link>
+      <Link href="/az-list">A-Z Index</Link>
+      <Link href="/search">Browse</Link>
+    </nav>
+  );
+}
+
+export function SiteHeader({ totalCount }: SiteHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { watchlist, toggleNav, toggleWl } = useUI();
 
   const [query, setQuery] = useState("");
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileQuery, setMobileQuery] = useState("");
-  const [searchKey, setSearchKey] = useState("");
+  const [randomLoading, setRandomLoading] = useState(false);
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const onClickOutside = (e: MouseEvent) => {
-      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target as Node)) {
+      if (
+        searchWrapRef.current &&
+        !searchWrapRef.current.contains(e.target as Node)
+      ) {
         setDropdownOpen(false);
       }
     };
@@ -34,43 +117,72 @@ export function SiteHeader() {
   useEffect(() => {
     setDropdownOpen(false);
     setMobileSearchOpen(false);
-    setSearchKey(typeof window !== "undefined" ? window.location.search : "");
   }, [pathname]);
 
-  const searchHits = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return ANIME_SUMMARIES.filter((a) => normSearchText(a).includes(q)).slice(0, 8);
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setSearchHits([]);
+      setSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}&limit=8`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: SearchHit[] };
+        setSearchHits(data.items || []);
+      } catch {
+        // Ignore aborted or failed requests
+      } finally {
+        if (!controller.signal.aborted) {
+          setSearching(false);
+        }
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [query]);
 
   const handleDesktopSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setDropdownOpen(false);
-    router.push(`/search?q=${encodeURIComponent(query)}`);
+    router.push(`/search?q=${encodeURIComponent(query.trim())}`);
   };
 
   const handleMobileSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setMobileSearchOpen(false);
-    router.push(`/search?q=${encodeURIComponent(mobileQuery)}`);
+    router.push(`/search?q=${encodeURIComponent(mobileQuery.trim())}`);
   };
 
-  const handleRandomAnime = () => {
-    if (!ANIME_SUMMARIES.length) return;
-    const pick = ANIME_SUMMARIES[Math.floor(Math.random() * ANIME_SUMMARIES.length)];
-    router.push(`/anime/${pick.id}`);
+  const handleRandomAnime = async () => {
+    if (randomLoading) return;
+    setRandomLoading(true);
+    try {
+      const res = await fetch("/api/random", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { id?: number | null };
+      if (data.id) {
+        router.push(`/anime/${data.id}`);
+      }
+    } catch {
+      // Ignore network errors
+    } finally {
+      setRandomLoading(false);
+    }
   };
 
-  const sp = new URLSearchParams(searchKey);
-  const watchParam = sp.get("watch");
-  const statusParam = sp.get("status");
-
-  const isHome = pathname === "/";
-  const isAz = pathname === "/az-list";
-  const isLive = pathname === "/search" && watchParam === "1";
-  const isOngoing = pathname === "/search" && statusParam === "Ongoing";
-  const isMovies = pathname === "/search" && statusParam === "Anime Movies";
-  const isBrowse = pathname === "/search" && !isLive && !isOngoing && !isMovies;
+  const placeholderText = `Search ${totalCount.toLocaleString("en-US")}+ anime...`;
 
   return (
     <header id="site-header">
@@ -88,36 +200,9 @@ export function SiteHeader() {
           <Link className="logo-link" href="/">
             <img src="/assets/img/logo.svg" alt="NiniAnimeNox" />
           </Link>
-          <nav className="h-nav" aria-label="Main navigation">
-            <Link href="/" className={isHome ? "active" : undefined}>
-              Home
-            </Link>
-            <Link
-              href="/search?watch=1"
-              className={`nav-live${isLive ? " active" : ""}`}
-            >
-              <span className="live-dot" />
-              Live Watch
-            </Link>
-            <Link
-              href="/search?status=Ongoing"
-              className={isOngoing ? "active" : undefined}
-            >
-              Ongoing
-            </Link>
-            <Link
-              href="/search?status=Anime%20Movies"
-              className={isMovies ? "active" : undefined}
-            >
-              Movies
-            </Link>
-            <Link href="/az-list" className={isAz ? "active" : undefined}>
-              A-Z Index
-            </Link>
-            <Link href="/search" className={isBrowse ? "active" : undefined}>
-              Browse
-            </Link>
-          </nav>
+          <Suspense fallback={<HeaderNavFallback />}>
+            <HeaderNavLinks />
+          </Suspense>
         </div>
 
         <div className="h-right">
@@ -129,7 +214,7 @@ export function SiteHeader() {
                 type="text"
                 name="q"
                 aria-label="Search anime"
-                placeholder="Search 370+ Hindi anime..."
+                placeholder={placeholderText}
                 value={query}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -156,7 +241,9 @@ export function SiteHeader() {
                 id="search-dropdown"
               >
                 <div className="items" id="dd-items">
-                  {searchHits.length > 0 ? (
+                  {searching ? (
+                    <div className="sr-none">Searching...</div>
+                  ) : searchHits.length > 0 ? (
                     searchHits.map((a) => (
                       <Link
                         key={a.id}
@@ -172,7 +259,9 @@ export function SiteHeader() {
                             {a.watch ? (
                               <span className="sr-tag-live">Live Watch</span>
                             ) : null}
-                            {a.dlCount ? <span>{a.dlCount} Downloads</span> : null}
+                            {a.dlCount ? (
+                              <span>{a.dlCount} Downloads</span>
+                            ) : null}
                           </div>
                         </div>
                       </Link>
@@ -184,10 +273,11 @@ export function SiteHeader() {
                 <Link
                   className="sr-viewall"
                   id="dd-viewall"
-                  href={`/search?q=${encodeURIComponent(query)}`}
+                  href={`/search?q=${encodeURIComponent(query.trim())}`}
                   onClick={() => setDropdownOpen(false)}
                 >
-                  View all results <span className="mater-icons">arrow_forward</span>
+                  View all results{" "}
+                  <span className="mater-icons">arrow_forward</span>
                 </Link>
               </div>
             </form>
@@ -217,6 +307,7 @@ export function SiteHeader() {
             type="button"
             title="Random anime"
             aria-label="Random anime"
+            disabled={randomLoading}
             onClick={handleRandomAnime}
           >
             <span className="mater-icons">shuffle</span>
@@ -245,7 +336,7 @@ export function SiteHeader() {
             type="text"
             name="q"
             aria-label="Search anime"
-            placeholder="Search 370+ Hindi anime..."
+            placeholder={placeholderText}
             value={mobileQuery}
             onChange={(e) => setMobileQuery(e.target.value)}
           />

@@ -44,7 +44,7 @@ export function SiteFooter() {
                 <Link href="/search?status=Completed">Completed Anime</Link>
               </li>
               <li>
-                <Link href="/search?status=Anime%20Movies">Anime Movies</Link>
+                <Link href="/search?status=Movie">Anime Movies</Link>
               </li>
               <li>
                 <Link href="/az-list">A-Z Complete Index</Link>
@@ -61,6 +61,9 @@ export function SiteFooter() {
           <ul>
             <li>
               <Link href="/az-list">All</Link>
+            </li>
+            <li>
+              <Link href="/az-list?letter=other">#</Link>
             </li>
             <li>
               <Link href="/az-list?letter=0-9">0-9</Link>

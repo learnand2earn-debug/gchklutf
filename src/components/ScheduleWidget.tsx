@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import type { ScheduleEntry } from "@/types/anime";
 
 interface ScheduleWidgetProps {
@@ -27,6 +28,13 @@ function buildDaysFrom(baseDate: Date): DayOption[] {
   return days;
 }
 
+function cleanScheduleQuery(title: string): string {
+  return title
+    .replace(/\b(Season\s*\d+|S\d+)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [days, setDays] = useState<DayOption[]>([]);
@@ -49,7 +57,9 @@ export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
           id="sched-left"
           type="button"
           aria-label="Previous dates"
-          onClick={() => scrollRef.current?.scrollBy({ left: -240, behavior: "smooth" })}
+          onClick={() =>
+            scrollRef.current?.scrollBy({ left: -240, behavior: "smooth" })
+          }
         >
           <span className="mater-icons">chevron_left</span>
         </button>
@@ -75,7 +85,9 @@ export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
           id="sched-right"
           type="button"
           aria-label="Next dates"
-          onClick={() => scrollRef.current?.scrollBy({ left: 240, behavior: "smooth" })}
+          onClick={() =>
+            scrollRef.current?.scrollBy({ left: 240, behavior: "smooth" })
+          }
         >
           <span className="mater-icons">chevron_right</span>
         </button>
@@ -91,10 +103,14 @@ export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
             </div>
             <div className="anime-list">
               {episodes.map((ep, idx) => (
-                <div className="anime-row" key={`${ep.title}-${ep.episode}-${idx}`}>
+                <Link
+                  className="anime-row"
+                  key={`${ep.title}-${ep.episode}-${idx}`}
+                  href={`/search?q=${encodeURIComponent(cleanScheduleQuery(ep.title))}`}
+                >
                   <div className="anime-title">{ep.title}</div>
                   <span className="anime-btn">Episode {ep.episode}</span>
-                </div>
+                </Link>
               ))}
             </div>
           </>

@@ -1,18 +1,64 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUI } from "@/context/WatchlistContext";
-import {
-  ALL_GENRES,
-  LIVE_WATCH_COUNT,
-  SUMMARY_BY_ID,
-  TOTAL_ANIME_COUNT,
-} from "@/lib/catalog";
 import { SafeImage } from "@/components/SafeImage";
 
-export function SiteDrawers() {
+interface WatchlistCard {
+  id: number;
+  nt: string;
+  poster: string;
+  status: string;
+  watch: string;
+  dlCount: number;
+}
+
+interface SiteDrawersProps {
+  totalCount: number;
+  liveWatchCount: number;
+  genres: string[];
+}
+
+export function SiteDrawers({
+  totalCount,
+  liveWatchCount,
+  genres,
+}: SiteDrawersProps) {
   const { watchlist, toggleWatchlist, navOpen, wlOpen, closeDrawers } = useUI();
+  const [wlMap, setWlMap] = useState<Record<number, WatchlistCard>>({});
+  const [wlLoading, setWlLoading] = useState(false);
+
+  useEffect(() => {
+    if (!wlOpen || watchlist.length === 0) return;
+    const missing = watchlist.filter((id) => !wlMap[id]);
+    if (missing.length === 0) return;
+
+    const controller = new AbortController();
+    setWlLoading(true);
+    fetch(`/api/watchlist?ids=${missing.join(",")}`, {
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : { items: [] }))
+      .then((data: { items?: WatchlistCard[] }) => {
+        if (!data.items?.length) return;
+        setWlMap((prev) => {
+          const next = { ...prev };
+          for (const item of data.items || []) {
+            next[item.id] = item;
+          }
+          return next;
+        });
+      })
+      .catch(() => {
+        // Ignore aborted or failed requests
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setWlLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [wlOpen, watchlist, wlMap]);
 
   return (
     <>
@@ -48,7 +94,7 @@ export function SiteDrawers() {
           <li>
             <Link href="/search?watch=1" onClick={closeDrawers}>
               <span>Live Watch Online</span>
-              <span className="badge-mini">{LIVE_WATCH_COUNT}</span>
+              <span className="badge-mini">{liveWatchCount}</span>
             </Link>
           </li>
           <li>
@@ -59,7 +105,7 @@ export function SiteDrawers() {
           <li>
             <Link href="/az-list" onClick={closeDrawers}>
               <span>A-Z Anime Index</span>
-              <span className="badge-mini">{TOTAL_ANIME_COUNT}</span>
+              <span className="badge-mini">{totalCount}</span>
             </Link>
           </li>
           <li>
@@ -73,7 +119,7 @@ export function SiteDrawers() {
             </Link>
           </li>
           <li>
-            <Link href="/search?status=Anime%20Movies" onClick={closeDrawers}>
+            <Link href="/search?status=Movie" onClick={closeDrawers}>
               <span>Anime Movies</span>
             </Link>
           </li>
@@ -97,9 +143,9 @@ export function SiteDrawers() {
           </li>
         </ul>
 
-        <div className="drawer-sec-title">Genres</div>
+        <div className="drawer-sec-title">Popular Genres</div>
         <ul className="drawer-genres">
-          {ALL_GENRES.map((genre) => (
+          {genres.map((genre) => (
             <li key={genre}>
               <Link
                 href={`/search?genre=${encodeURIComponent(genre)}`}
@@ -134,12 +180,14 @@ export function SiteDrawers() {
             <div className="wl-empty">
               Your Watchlist is empty.
               <br />
-              Open any anime and click <b>Save to Watchlist</b> to keep track of it
-              here.
+              Open any anime and click <b>Save to Watchlist</b> to keep track of
+              it here.
             </div>
+          ) : wlLoading && watchlist.every((id) => !wlMap[id]) ? (
+            <div className="wl-empty">Loading saved anime...</div>
           ) : (
             watchlist.map((id) => {
-              const a = SUMMARY_BY_ID[id];
+              const a = wlMap[id];
               if (!a) return null;
               return (
                 <div className="wl-item" key={a.id}>

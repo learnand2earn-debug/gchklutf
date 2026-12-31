@@ -7,11 +7,12 @@ import {
 } from "@/lib/catalog";
 import { AnimeCard } from "@/components/AnimeCard";
 import { SearchFilterSidebar } from "@/components/SearchCatalogClient";
+import { Pagination } from "@/components/Pagination";
 
 export const metadata: Metadata = {
   title: "Browse & Filter",
   description:
-    "Search and filter 370+ Hindi dubbed anime by keyword, genre, status, type, studio, year, and Live Watch availability.",
+    "Search and filter 13,000+ Hindi dubbed anime, movies and cartoons by keyword, genre, status, type, studio, year, and Live Watch availability.",
 };
 
 const PER_PAGE = 24;
@@ -26,6 +27,7 @@ interface SearchPageProps {
     year?: string;
     orderby?: string;
     watch?: string;
+    available?: string;
     page?: string;
   }>;
 }
@@ -40,6 +42,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
   const year = sp.year || "";
   const orderby = sp.orderby || "popular";
   const watch = sp.watch === "1";
+  const available = sp.available === "1";
   const requestedPage = Math.max(1, parseInt(sp.page || "1", 10) || 1);
 
   const facets = getFilterFacets();
@@ -55,6 +58,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     if (studio && !(a.studios || []).includes(studio)) return false;
     if (year && !`${a.premiered} ${a.date}`.includes(year)) return false;
     if (watch && !a.watch) return false;
+    if (available && !a.watch && !(a.dlCount > 0)) return false;
     return true;
   });
 
@@ -87,18 +91,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     if (year) u.set("year", year);
     if (orderby && orderby !== "popular") u.set("orderby", orderby);
     if (watch) u.set("watch", "1");
-    u.set("page", String(n));
-    return `/search?${u.toString()}`;
+    if (available) u.set("available", "1");
+    if (n > 1) u.set("page", String(n));
+    const qs = u.toString();
+    return qs ? `/search?${qs}` : "/search";
   };
-
-  const middlePages: number[] = [];
-  for (
-    let i = Math.max(2, currentPage - 1);
-    i <= Math.min(totalPages - 1, currentPage + 1);
-    i++
-  ) {
-    middlePages.push(i);
-  }
 
   return (
     <main className="container page-body">
@@ -114,13 +111,23 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       <div className="search-flex">
         <SearchFilterSidebar
           facets={facets}
-          initial={{ q, genre, status, type, studio, year, orderby, watch }}
+          initial={{
+            q,
+            genre,
+            status,
+            type,
+            studio,
+            year,
+            orderby,
+            watch,
+            available,
+          }}
         />
 
         <div>
           <div className="result-info" id="search-info">
-            Showing {pageItems.length} of {filtered.length} anime (Page{" "}
-            {currentPage} of {totalPages})
+            Showing {pageItems.length} of {filtered.length.toLocaleString("en-US")}{" "}
+            anime (Page {currentPage} of {totalPages})
           </div>
 
           {pageItems.length > 0 ? (
@@ -133,43 +140,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
             <div className="no-results">No anime matched your filters.</div>
           )}
 
-          {totalPages > 1 ? (
-            <ul className="pagination" id="pagination">
-              <li>
-                {currentPage === 1 ? (
-                  <span className="cur">1</span>
-                ) : (
-                  <Link href={buildPageHref(1)}>1</Link>
-                )}
-              </li>
-              {currentPage > 2 ? (
-                <li>
-                  <span className="dots">&hellip;</span>
-                </li>
-              ) : null}
-              {middlePages.map((p) => (
-                <li key={p}>
-                  {p === currentPage ? (
-                    <span className="cur">{p}</span>
-                  ) : (
-                    <Link href={buildPageHref(p)}>{p}</Link>
-                  )}
-                </li>
-              ))}
-              {currentPage < totalPages - 1 ? (
-                <li>
-                  <span className="dots">&hellip;</span>
-                </li>
-              ) : null}
-              <li>
-                {currentPage === totalPages ? (
-                  <span className="cur">{totalPages}</span>
-                ) : (
-                  <Link href={buildPageHref(totalPages)}>{totalPages}</Link>
-                )}
-              </li>
-            </ul>
-          ) : null}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            buildHref={buildPageHref}
+          />
         </div>
       </div>
     </main>

@@ -39,7 +39,7 @@ export default function HomePage() {
         <Link className="q-chip" href="/search?status=Completed">
           Completed
         </Link>
-        <Link className="q-chip" href="/search?status=Anime%20Movies">
+        <Link className="q-chip" href="/search?status=Movie">
           Anime Movies
         </Link>
         <Link className="q-chip" href="/search?genre=Action">
@@ -117,9 +117,15 @@ export default function HomePage() {
                     <span className="mater-icons">play_arrow</span>
                     Watch Live
                   </Link>
-                  <Link className="mini-dl" href={`/anime/${a.id}#downloads-panel`}>
-                    {a.dlCount || 0} Downloads
-                  </Link>
+                  {a.dlCount > 0 ? (
+                    <Link className="mini-dl" href={`/anime/${a.id}#downloads-panel`}>
+                      {a.dlCount} Downloads
+                    </Link>
+                  ) : (
+                    <Link className="mini-dl" href={`/anime/${a.id}`}>
+                      Details
+                    </Link>
+                  )}
                 </div>
               </div>
             </div>

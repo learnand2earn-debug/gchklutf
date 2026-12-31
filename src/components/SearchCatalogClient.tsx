@@ -13,6 +13,7 @@ export interface SearchFilterValues {
   year: string;
   orderby: string;
   watch: boolean;
+  available: boolean;
 }
 
 interface SearchFilterSidebarProps {
@@ -31,6 +32,7 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
   const [year, setYear] = useState(initial.year);
   const [orderby, setOrderby] = useState(initial.orderby);
   const [onlyWatch, setOnlyWatch] = useState(initial.watch);
+  const [onlyAvailable, setOnlyAvailable] = useState(initial.available);
 
   useEffect(() => {
     setKeyword(initial.q);
@@ -41,6 +43,7 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
     setYear(initial.year);
     setOrderby(initial.orderby);
     setOnlyWatch(initial.watch);
+    setOnlyAvailable(initial.available);
   }, [
     initial.q,
     initial.genre,
@@ -50,7 +53,20 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
     initial.year,
     initial.orderby,
     initial.watch,
+    initial.available,
   ]);
+
+  const hasActiveFilters = Boolean(
+    keyword.trim() ||
+      genre ||
+      status ||
+      type ||
+      studio ||
+      year ||
+      (orderby && orderby !== "popular") ||
+      onlyWatch ||
+      onlyAvailable
+  );
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +79,21 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
     if (year) u.set("year", year);
     if (orderby && orderby !== "popular") u.set("orderby", orderby);
     if (onlyWatch) u.set("watch", "1");
+    if (onlyAvailable) u.set("available", "1");
     router.push(`/search${u.toString() ? `?${u.toString()}` : ""}`);
+  };
+
+  const handleReset = () => {
+    setKeyword("");
+    setGenre("");
+    setStatus("");
+    setType("");
+    setStudio("");
+    setYear("");
+    setOrderby("popular");
+    setOnlyWatch(false);
+    setOnlyAvailable(false);
+    router.push("/search");
   };
 
   return (
@@ -172,6 +202,16 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
           Live Watch Available Only
         </label>
 
+        <label className="chk-row">
+          <input
+            id="f-available"
+            type="checkbox"
+            checked={onlyAvailable}
+            onChange={(e) => setOnlyAvailable(e.target.checked)}
+          />
+          Watch or Download Available
+        </label>
+
         <button
           className="btn-primary"
           id="f-apply"
@@ -180,6 +220,18 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
         >
           Apply Filters
         </button>
+
+        {hasActiveFilters ? (
+          <button
+            className="btn-secondary"
+            id="f-reset"
+            type="button"
+            onClick={handleReset}
+            style={{ width: "100%", justifyContent: "center", marginTop: 8 }}
+          >
+            Reset Filters
+          </button>
+        ) : null}
       </form>
     </aside>
   );

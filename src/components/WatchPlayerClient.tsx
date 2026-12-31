@@ -144,13 +144,15 @@ export function WatchPlayerClient({
               <span>Reload</span>
             </button>
 
-            <Link
-              className="watch-ctrl-btn watch-ctrl-accent"
-              href={`/anime/${animeId}#downloads-panel`}
-            >
-              <span className="mater-icons">download</span>
-              <span>Downloads ({dlCount})</span>
-            </Link>
+            {dlCount > 0 ? (
+              <Link
+                className="watch-ctrl-btn watch-ctrl-accent"
+                href={`/anime/${animeId}#downloads-panel`}
+              >
+                <span className="mater-icons">download</span>
+                <span>Downloads ({dlCount})</span>
+              </Link>
+            ) : null}
           </div>
         </div>
 

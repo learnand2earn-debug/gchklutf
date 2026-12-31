@@ -1,6 +1,11 @@
-import summariesData from "@/data/summaries.json";
-import collectionsData from "@/data/collections.json";
 import type { AnimeSummary, CollectionsData } from "@/types/anime";
+
+// Catalog JSON is loaded with require() rather than static ES imports: the
+// dataset contains tens of thousands of records, and static JSON imports make
+// TypeScript infer literal types for every field (which exceeds the compiler
+// heap). Webpack still resolves and bundles/reads these files normally.
+const summariesData = require("@/data/summaries.json") as AnimeSummary[];
+const collectionsData = require("@/data/collections.json") as CollectionsData;
 
 export const ANIME_SUMMARIES: AnimeSummary[] = summariesData as AnimeSummary[];
 export const COLLECTIONS: CollectionsData = collectionsData as CollectionsData;
@@ -17,7 +22,30 @@ export const ALL_GENRES: string[] = Array.from(
   new Set(ANIME_SUMMARIES.flatMap((a) => a.genres || []))
 ).sort((a, b) => a.localeCompare(b));
 
+export const PUBLIC_GENRES: string[] = (() => {
+  const counts = new Map<string, number>();
+  for (const a of ANIME_SUMMARIES) {
+    for (const g of a.genres || []) {
+      if (/^(Hentai|Adult)$/i.test(g)) continue;
+      counts.set(g, (counts.get(g) || 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .filter(([, c]) => c >= 10)
+    .map(([g]) => g)
+    .sort((a, b) => a.localeCompare(b));
+})();
+
 export const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+
+export function isAdultAnime(a: AnimeSummary): boolean {
+  return (
+    (a.genres || []).some((g) => /^(Hentai|Adult)$/i.test(g)) ||
+    /hentai/i.test(a.status || "") ||
+    (a.statuses || []).some((s) => /hentai/i.test(s)) ||
+    /18\+|rx/i.test(`${a.rating || ""} ${a.nt || ""}`)
+  );
+}
 
 export function getSummaryById(id: number): AnimeSummary | undefined {
   return SUMMARY_BY_ID[id];
@@ -37,14 +65,7 @@ export function letterOf(a: AnimeSummary): string {
 }
 
 export function getSafeLiveShowcase(limit = 6): AnimeSummary[] {
-  return ANIME_SUMMARIES.filter((a) => {
-    if (!a.watch) return false;
-    const isAdult =
-      (a.genres || []).some((g) => /^(Hentai|Adult)$/i.test(g)) ||
-      /hentai/i.test(a.status || "") ||
-      /18\+|rx/i.test(`${a.rating || ""} ${a.nt || ""}`);
-    return !isAdult;
-  })
+  return ANIME_SUMMARIES.filter((a) => Boolean(a.watch) && !isAdultAnime(a))
     .sort((x, y) => (y.viewsN || 0) - (x.viewsN || 0))
     .slice(0, limit);
 }
@@ -101,6 +122,8 @@ export function getFilterFacets(): FilterFacets {
   const typeMap = new Map<string, number>();
   const yearMap = new Map<string, number>();
 
+  const EXTRA_STATUSES = new Set(["Fan Dubbed", "Doraemon Movies Hindi Dubbed"]);
+
   for (const a of ANIME_SUMMARIES) {
     for (const g of a.genres || []) {
       genreMap.set(g, (genreMap.get(g) || 0) + 1);
@@ -108,8 +131,16 @@ export function getFilterFacets(): FilterFacets {
     for (const s of a.studios || []) {
       studioMap.set(s, (studioMap.get(s) || 0) + 1);
     }
+    const seenStatus = new Set<string>();
     if (a.status) {
+      seenStatus.add(a.status);
       statusMap.set(a.status, (statusMap.get(a.status) || 0) + 1);
+    }
+    for (const st of a.statuses || []) {
+      if (EXTRA_STATUSES.has(st) && !seenStatus.has(st)) {
+        seenStatus.add(st);
+        statusMap.set(st, (statusMap.get(st) || 0) + 1);
+      }
     }
     if (a.type) {
       typeMap.set(a.type, (typeMap.get(a.type) || 0) + 1);

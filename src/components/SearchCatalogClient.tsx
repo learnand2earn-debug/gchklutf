@@ -137,18 +137,28 @@ export function SearchFilterSidebar({ facets, initial }: SearchFilterSidebarProp
           ))}
         </select>
 
-        <label htmlFor="f-type">Type</label>
+        <label htmlFor="f-type">Category / Type</label>
         <select
           id="f-type"
           value={type}
           onChange={(e) => setType(e.target.value)}
         >
-          <option value="">All Types</option>
-          {facets.types.map(([name, count]) => (
-            <option key={name} value={name}>
-              {name} ({count})
-            </option>
-          ))}
+          <option value="">All Categories</option>
+          {facets.types.map(([name, count]) => {
+            const label =
+              name === "Hindi Dubbed Anime"
+                ? "Anime"
+                : name === "MOVIE"
+                ? "Movies"
+                : name === "Cartoon"
+                ? "Cartoon"
+                : name;
+            return (
+              <option key={name} value={name}>
+                {label} ({count})
+              </option>
+            );
+          })}
         </select>
 
         <label htmlFor="f-studio">Studio</label>

@@ -1,10 +1,10 @@
 # NiniAnimeNox (`gchklutf`) — Next.js Edition
 
-Hindi Dubbed Anime & Cartoon Streaming & Download Hub built with **Next.js (App Router + TypeScript)** — 13,495 titles, 455 built-in Watch Online series (7,923 episodes), and 123,453 verified download links with A-Z paginated index, advanced filter/search, release schedule, and persistent watchlist.
+Hindi Dubbed **Anime, Movies & Cartoons** Streaming & Download Hub built with **Next.js (App Router + TypeScript)** — 5,299 verified playable/downloadable titles (3,378 Anime, 1,159 Movies, 762 Cartoons), 323 live-verified Watch Online series (7,683 episodes), and 121,694 verified download links with a dedicated Categories section, A-Z paginated index, advanced filters, release schedule, persistent watchlist, and a hidden 24-hour backend auto-sync agent.
 
 ## Pages & Routes
-- `/` — Homepage (Spotlight Hero Carousel, Quick Filters, Trending Rail, Latest Releases, Live Watch Online Showcase, Share Strip, Release Schedule)
-- `/watch/[id]` — Built-in **NiniAnimeNox** Watch Online player for all 455 streaming titles (7,923 episodes) with episode search, prev/next navigation, multi-server selector, reload button, and Watchlist toggle
+- `/` — Homepage (Spotlight Hero Carousel, Quick Filters, **Browse Categories: Anime / Movies / Cartoon**, Trending Rail, Latest Releases, Live Watch Online Showcase, Share Strip, Release Schedule)
+- `/watch/[id]` — Built-in **NiniAnimeNox** Watch Online player for all 323 verified streaming titles (7,683 episodes) with episode search, prev/next navigation, multi-server selector, reload button, and Watchlist toggle
 - `/anime/[id]` — Anime detail pages with SEO metadata, Live Watch player button, filterable Download Center, Characters & Voice Actors, Watchlist toggle, Recommended titles, and Community Comments
 - `/search` — Server-rendered search & filters (keyword, genre, status, type, studio, year, sort order, Live Watch only, Available only) with pagination
 - `/az-list` — Paginated A-Z alphabetical directory (`All`, `#`, `0-9`, `A–Z`)

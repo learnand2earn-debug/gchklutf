@@ -38,13 +38,16 @@ export function SiteFooter() {
             <h4>Categories</h4>
             <ul>
               <li>
+                <Link href="/search?type=Hindi%20Dubbed%20Anime">Anime</Link>
+              </li>
+              <li>
+                <Link href="/search?type=MOVIE">Movies</Link>
+              </li>
+              <li>
+                <Link href="/search?type=Cartoon">Cartoon</Link>
+              </li>
+              <li>
                 <Link href="/search?status=Ongoing">Ongoing Anime</Link>
-              </li>
-              <li>
-                <Link href="/search?status=Completed">Completed Anime</Link>
-              </li>
-              <li>
-                <Link href="/search?status=Movie">Anime Movies</Link>
               </li>
               <li>
                 <Link href="/az-list">A-Z Complete Index</Link>

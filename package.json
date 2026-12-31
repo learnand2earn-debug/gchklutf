@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "agent:sync": "node backend-agent/sync-agent.mjs --repair-posters",
+    "agent:verify": "node backend-agent/sync-agent.mjs --verify --repair-posters",
+    "agent:daemon": "node backend-agent/daemon.mjs"
   },
   "dependencies": {
     "next": "^15.3.0",

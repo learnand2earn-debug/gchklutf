@@ -25,15 +25,18 @@ function HeaderNavLinks() {
 
   const watchParam = searchParams.get("watch");
   const statusParam = searchParams.get("status");
+  const typeParam = searchParams.get("type");
 
   const isHome = pathname === "/";
   const isAz = pathname === "/az-list";
   const isLive = pathname === "/search" && watchParam === "1";
-  const isOngoing = pathname === "/search" && statusParam === "Ongoing";
+  const isAnime = pathname === "/search" && typeParam === "Hindi Dubbed Anime";
   const isMovies =
     pathname === "/search" &&
-    (statusParam === "Movie" || statusParam === "Anime Movies");
-  const isBrowse = pathname === "/search" && !isLive && !isOngoing && !isMovies;
+    (typeParam === "MOVIE" || statusParam === "Movie" || statusParam === "Anime Movies");
+  const isCartoon = pathname === "/search" && typeParam === "Cartoon";
+  const isBrowse =
+    pathname === "/search" && !isLive && !isAnime && !isMovies && !isCartoon;
 
   return (
     <nav className="h-nav" aria-label="Main navigation">
@@ -48,16 +51,22 @@ function HeaderNavLinks() {
         Live Watch
       </Link>
       <Link
-        href="/search?status=Ongoing"
-        className={isOngoing ? "active" : undefined}
+        href="/search?type=Hindi%20Dubbed%20Anime"
+        className={isAnime ? "active" : undefined}
       >
-        Ongoing
+        Anime
       </Link>
       <Link
-        href="/search?status=Movie"
+        href="/search?type=MOVIE"
         className={isMovies ? "active" : undefined}
       >
         Movies
+      </Link>
+      <Link
+        href="/search?type=Cartoon"
+        className={isCartoon ? "active" : undefined}
+      >
+        Cartoon
       </Link>
       <Link href="/az-list" className={isAz ? "active" : undefined}>
         A-Z Index
@@ -77,8 +86,9 @@ function HeaderNavFallback() {
         <span className="live-dot" />
         Live Watch
       </Link>
-      <Link href="/search?status=Ongoing">Ongoing</Link>
-      <Link href="/search?status=Movie">Movies</Link>
+      <Link href="/search?type=Hindi%20Dubbed%20Anime">Anime</Link>
+      <Link href="/search?type=MOVIE">Movies</Link>
+      <Link href="/search?type=Cartoon">Cartoon</Link>
       <Link href="/az-list">A-Z Index</Link>
       <Link href="/search">Browse</Link>
     </nav>

@@ -17,12 +17,18 @@ interface WatchlistCard {
 interface SiteDrawersProps {
   totalCount: number;
   liveWatchCount: number;
+  animeCount: number;
+  moviesCount: number;
+  cartoonCount: number;
   genres: string[];
 }
 
 export function SiteDrawers({
   totalCount,
   liveWatchCount,
+  animeCount,
+  moviesCount,
+  cartoonCount,
   genres,
 }: SiteDrawersProps) {
   const { watchlist, toggleWatchlist, navOpen, wlOpen, closeDrawers } = useUI();
@@ -109,6 +115,24 @@ export function SiteDrawers({
             </Link>
           </li>
           <li>
+            <Link href="/search?type=Hindi%20Dubbed%20Anime" onClick={closeDrawers}>
+              <span>Anime</span>
+              <span className="badge-mini">{animeCount}</span>
+            </Link>
+          </li>
+          <li>
+            <Link href="/search?type=MOVIE" onClick={closeDrawers}>
+              <span>Movies</span>
+              <span className="badge-mini">{moviesCount}</span>
+            </Link>
+          </li>
+          <li>
+            <Link href="/search?type=Cartoon" onClick={closeDrawers}>
+              <span>Cartoon</span>
+              <span className="badge-mini">{cartoonCount}</span>
+            </Link>
+          </li>
+          <li>
             <Link href="/search?status=Ongoing" onClick={closeDrawers}>
               <span>Ongoing Series</span>
             </Link>
@@ -116,11 +140,6 @@ export function SiteDrawers({
           <li>
             <Link href="/search?status=Completed" onClick={closeDrawers}>
               <span>Completed Series</span>
-            </Link>
-          </li>
-          <li>
-            <Link href="/search?status=Movie" onClick={closeDrawers}>
-              <span>Anime Movies</span>
             </Link>
           </li>
           <li>

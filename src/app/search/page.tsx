@@ -12,7 +12,7 @@ import { Pagination } from "@/components/Pagination";
 export const metadata: Metadata = {
   title: "Browse & Filter",
   description:
-    "Search and filter 13,000+ Hindi dubbed anime, movies and cartoons by keyword, genre, status, type, studio, year, and Live Watch availability.",
+    "Search and filter 5,200+ verified Hindi dubbed Anime, Movies, and Cartoons by category, keyword, genre, status, studio, year, and Live Watch availability.",
 };
 
 const PER_PAGE = 24;

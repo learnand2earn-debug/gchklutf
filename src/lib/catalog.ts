@@ -17,6 +17,15 @@ for (const item of ANIME_SUMMARIES) {
 
 export const TOTAL_ANIME_COUNT = ANIME_SUMMARIES.length;
 export const LIVE_WATCH_COUNT = ANIME_SUMMARIES.filter((a) => Boolean(a.watch)).length;
+export const ANIME_CATEGORY_COUNT = ANIME_SUMMARIES.filter(
+  (a) => a.type === "Hindi Dubbed Anime"
+).length;
+export const MOVIES_CATEGORY_COUNT = ANIME_SUMMARIES.filter(
+  (a) => a.type === "MOVIE" || a.status === "Movie"
+).length;
+export const CARTOON_CATEGORY_COUNT = ANIME_SUMMARIES.filter(
+  (a) => a.type === "Cartoon"
+).length;
 
 export const ALL_GENRES: string[] = Array.from(
   new Set(ANIME_SUMMARIES.flatMap((a) => a.genres || []))

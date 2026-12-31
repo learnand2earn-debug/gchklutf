@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import type { DownloadPack } from "@/types/anime";
 
 interface DownloadsSectionProps {
@@ -76,7 +77,7 @@ export function DownloadsSection({ downloads, dlCount }: DownloadsSectionProps) 
                       className="dl-btn dl-internal"
                       href={l.url}
                     >
-                      <span className="mater-icons">open_in_new</span>
+                      <Icon name="open_in_new" />
                       {l.text || "Open"}
                     </Link>
                   ) : (
@@ -87,7 +88,7 @@ export function DownloadsSection({ downloads, dlCount }: DownloadsSectionProps) 
                       target="_blank"
                       rel="nofollow noopener noreferrer"
                     >
-                      <span className="mater-icons">download</span>
+                      <Icon name="download" />
                       {l.text || "Download"}
                     </a>
                   )

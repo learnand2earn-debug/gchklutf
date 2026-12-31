@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { Icon } from "@/components/Icon";
 import type { ScheduleEntry } from "@/types/anime";
 
 interface ScheduleWidgetProps {
@@ -16,7 +17,7 @@ interface DayOption {
 
 function buildDaysFrom(baseDate: Date): DayOption[] {
   const days: DayOption[] = [];
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 14; i++) {
     const d = new Date(baseDate);
     d.setDate(baseDate.getDate() + i);
     days.push({
@@ -61,7 +62,7 @@ export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
             scrollRef.current?.scrollBy({ left: -240, behavior: "smooth" })
           }
         >
-          <span className="mater-icons">chevron_left</span>
+          <Icon name="chevron_left" />
         </button>
 
         <div className="sched-dates" id="sched-scroll" ref={scrollRef}>
@@ -89,7 +90,7 @@ export function ScheduleWidget({ schedule }: ScheduleWidgetProps) {
             scrollRef.current?.scrollBy({ left: 240, behavior: "smooth" })
           }
         >
-          <span className="mater-icons">chevron_right</span>
+          <Icon name="chevron_right" />
         </button>
       </div>
 

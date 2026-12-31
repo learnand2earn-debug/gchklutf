@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ALPHABET, ANIME_SUMMARIES, letterOf } from "@/lib/catalog";
+import { SITE_NAME, absUrl, buildBreadcrumbJsonLd } from "@/lib/seo";
 import { AnimeCard } from "@/components/AnimeCard";
 import { Pagination } from "@/components/Pagination";
-
-export const metadata: Metadata = {
-  title: "A-Z Index",
-  description:
-    "Complete A-Z alphabetical Hindi dubbed anime directory on NiniAnimeNox.",
-};
+import { JsonLd } from "@/components/JsonLd";
 
 const PER_PAGE = 36;
 
@@ -25,6 +21,34 @@ const SORTED_SUMMARIES = ANIME_SUMMARIES.slice().sort((x, y) =>
 
 interface AzListPageProps {
   searchParams: Promise<{ letter?: string; page?: string }>;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: AzListPageProps): Promise<Metadata> {
+  const sp = await searchParams;
+  const letter = sp.letter || "All";
+  const page = Math.max(1, parseInt(sp.page || "1", 10) || 1);
+  const label = letter === "other" ? "#" : letter;
+  const title =
+    letter === "All"
+      ? "A-Z Hindi Dubbed Anime, Movies & Cartoons Directory"
+      : `A-Z Hindi Dubbed Directory: Letter ${label}`;
+  const description = `Browse the complete A-Z alphabetical list of verified Hindi dubbed Anime, Movies, and Cartoons${letter !== "All" ? ` starting with ${label}` : ""} on ${SITE_NAME}.`;
+  const canonical =
+    letter === "All" ? "/az-list" : `/az-list?letter=${encodeURIComponent(letter)}`;
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: page === 1 ? { index: true, follow: true } : { index: false, follow: true },
+    openGraph: {
+      title,
+      description,
+      url: absUrl(canonical),
+    },
+  };
 }
 
 export default async function AzListPage({ searchParams }: AzListPageProps) {
@@ -50,8 +74,25 @@ export default async function AzListPage({ searchParams }: AzListPageProps) {
     return qs ? `/az-list?${qs}` : "/az-list";
   };
 
+  const canonical =
+    letter === "All" ? "/az-list" : `/az-list?letter=${encodeURIComponent(letter)}`;
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      name: "A-Z Hindi Dubbed Anime, Movies & Cartoons Directory",
+      url: absUrl(canonical),
+    },
+    buildBreadcrumbJsonLd([
+      { name: "Home", url: "/" },
+      { name: "A-Z Index", url: "/az-list" },
+    ]),
+  ];
+
   return (
-    <main className="container page-body">
+    <main className="container page-body" id="main-content">
+      <JsonLd data={jsonLd} />
+
       <nav className="breadcrumb" aria-label="Breadcrumb">
         <ol>
           <li>
@@ -60,7 +101,7 @@ export default async function AzListPage({ searchParams }: AzListPageProps) {
           <li>A-Z Index</li>
         </ol>
       </nav>
-      <h1 className="page-title">A-Z Hindi Dubbed Anime Directory</h1>
+      <h1 className="page-title">A-Z Hindi Dubbed Anime, Movies &amp; Cartoons Directory</h1>
 
       <div className="letters">
         <ul>
@@ -88,7 +129,7 @@ export default async function AzListPage({ searchParams }: AzListPageProps) {
           ))}
         </div>
       ) : (
-        <div className="no-results">No anime found for this letter.</div>
+        <div className="no-results">No titles found for this letter.</div>
       )}
 
       <Pagination

@@ -1,6 +1,6 @@
 # NiniAnimeNox (`gchklutf`) — Next.js Edition
 
-Hindi Dubbed **Anime, Movies & Cartoons** Streaming & Download Hub built with **Next.js (App Router + TypeScript)** — 5,156 verified playable/downloadable titles (3,236 Anime, 1,158 Movies, 762 Cartoons), 316 live-verified Watch Online series (7,607 episodes), and 120,486 verified download links with a dedicated Categories section, A-Z paginated index, advanced filters, release schedule, persistent watchlist, and a hidden 24-hour backend auto-sync agent.
+Hindi Dubbed **Anime, Movies & Cartoons** Streaming & Download Hub built with **Next.js (App Router + TypeScript)** — 5,132 verified playable/downloadable titles (3,223 Anime, 1,148 Movies, 761 Cartoons), 316 live-verified Watch Online series (7,607 episodes), and 120,164 verified download links with a dedicated Categories section, A-Z paginated index, advanced filters, release schedule, persistent watchlist, full Technical/On-Page/GEO/AEO/Off-Page SEO, and a hidden 24-hour backend auto-sync agent.
 
 ## Pages & Routes
 - `/` — Homepage (Spotlight Hero Carousel, Quick Filters, **Browse Categories: Anime / Movies / Cartoon**, Trending Rail, Latest Releases, Live Watch Online Showcase, Share Strip, Release Schedule)

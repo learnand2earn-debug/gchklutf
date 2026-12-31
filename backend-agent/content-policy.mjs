@@ -170,6 +170,12 @@ export const FAKE_OR_NON_ANIME_PATTERNS = [
   /\b(deutsch|en\s*français|russian\s*cartoons|chinese\s*cartoons|korean\s*cartoon)\b/i,
   /\b(feue?rwehrmann\s*sam|masha\s*et\s*michka)\b/i,
   /\bindian\s*anime\s*movie\b/i,
+  /\bwatch\s*order\s*:/i,
+  /^best\s+(telugu|tamil|hindi|anime)\b/i,
+  /^\d+\s+anime\s+like\b/i,
+  /\bseries\s+to\s+watch\b/i,
+  /\bof\s+all\s+time\s*:/i,
+  /\b(alias\s+rukmini|hello\s+kadhal|watch\s+online\s+hd\s+print\s+free\s+download)\b/i,
 ];
 
 export const HENTAI_TITLE_PATTERNS = [

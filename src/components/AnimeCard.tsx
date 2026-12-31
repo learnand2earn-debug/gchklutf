@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
+import { Icon } from "@/components/Icon";
 import type { AnimeSummary } from "@/types/anime";
 
 interface AnimeCardProps {
@@ -14,11 +15,30 @@ export function AnimeCard({ anime }: AnimeCardProps) {
     : "";
 
   const href = `/anime/${anime.id}`;
+  const isLocalPoster = anime.poster.startsWith("/");
 
   return (
     <article className="anime-card">
-      <Link className="thumb" href={href}>
-        <SafeImage loading="lazy" src={anime.poster} alt={anime.nt} />
+      <Link className="thumb" href={href} prefetch={false}>
+        {isLocalPoster ? (
+          <img
+            loading="lazy"
+            decoding="async"
+            width={200}
+            height={300}
+            src={anime.poster}
+            alt={anime.nt}
+          />
+        ) : (
+          <SafeImage
+            loading="lazy"
+            decoding="async"
+            width={200}
+            height={300}
+            src={anime.poster}
+            alt={anime.nt}
+          />
+        )}
         <span className="grad" />
         <div className="card-top-badges">
           {anime.watch ? (
@@ -35,13 +55,13 @@ export function AnimeCard({ anime }: AnimeCardProps) {
         </div>
         <span className="hover-play" aria-hidden="true">
           <span>
-            <span className="mater-icons">play_arrow</span>
+            <Icon name="play_arrow" />
           </span>
         </span>
       </Link>
       <div className="info">
         <h3>
-          <Link className="clamp2" href={href}>
+          <Link className="clamp2" href={href} prefetch={false}>
             {anime.nt}
           </Link>
         </h3>

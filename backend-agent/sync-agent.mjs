@@ -30,6 +30,7 @@ import {
   generateThemeMatchedPoster,
 } from "./poster-engine.mjs";
 import { getBlockReason, classifyCategory } from "./content-policy.mjs";
+import { pingIndexNow } from "./seo-ping.mjs";
 
 const ROOT = process.cwd();
 const DATA_DIR = path.join(ROOT, "src/data");
@@ -886,6 +887,16 @@ async function main() {
 
     writeJsonAtomic(path.join(LOGS_DIR, "latest-report.json"), report, true);
     log(`=== Sync Complete: ${JSON.stringify(report)} ===`);
+
+    if (!DRY_RUN && newlyCreatedIds.length > 0) {
+      const changedPaths = [
+        "/",
+        "/search?orderby=date",
+        ...newlyCreatedIds.slice(0, 50).map((id) => `/anime/${id}`),
+      ];
+      const pingRes = await pingIndexNow(changedPaths);
+      log(`SEO IndexNow ping: ${JSON.stringify(pingRes)}`);
+    }
 
     if (AUTO_REBUILD && !DRY_RUN && totalChanges > 0) {
       log("Changes detected — running production rebuild (npm run build)...");

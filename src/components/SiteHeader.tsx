@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useUI } from "@/context/WatchlistContext";
 import { SafeImage } from "@/components/SafeImage";
+import { Icon } from "@/components/Icon";
 
 interface SearchHit {
   id: number;
@@ -205,10 +206,10 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
             aria-label="Open menu"
             onClick={toggleNav}
           >
-            <span className="mater-icons">menu</span>
+            <Icon name="menu" />
           </button>
           <Link className="logo-link" href="/">
-            <img src="/assets/img/logo.svg" alt="NiniAnimeNox" />
+            <img src="/assets/img/logo.svg" alt="NiniAnimeNox" width={198} height={36} />
           </Link>
           <Suspense fallback={<HeaderNavFallback />}>
             <HeaderNavLinks />
@@ -218,7 +219,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
         <div className="h-right">
           <div className="h-search" ref={searchWrapRef}>
             <form onSubmit={handleDesktopSubmit} autoComplete="off">
-              <span className="mater-icons s-ico">search</span>
+              <Icon name="search" className="s-ico" />
               <input
                 id="search-input"
                 type="text"
@@ -261,7 +262,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
                         href={`/anime/${a.id}`}
                         onClick={() => setDropdownOpen(false)}
                       >
-                        <SafeImage loading="lazy" src={a.poster} alt="" />
+                        <SafeImage loading="lazy" decoding="async" width={42} height={58} src={a.poster} alt="" />
                         <div>
                           <div className="t clamp2">{a.nt}</div>
                           <div className="m">
@@ -287,7 +288,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
                   onClick={() => setDropdownOpen(false)}
                 >
                   View all results{" "}
-                  <span className="mater-icons">arrow_forward</span>
+                  <Icon name="arrow_forward" />
                 </Link>
               </div>
             </form>
@@ -308,7 +309,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
               });
             }}
           >
-            <span className="mater-icons">search</span>
+            <Icon name="search" />
           </button>
 
           <button
@@ -320,16 +321,17 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
             disabled={randomLoading}
             onClick={handleRandomAnime}
           >
-            <span className="mater-icons">shuffle</span>
+            <Icon name="shuffle" />
           </button>
 
           <button
             className="wl-btn"
             id="wl-open"
             type="button"
+            title="Watchlist"
             onClick={toggleWl}
           >
-            <span className="mater-icons">bookmark</span>
+            <Icon name="bookmark" />
             <span className="wl-label">Watchlist</span>
             <span className="wl-count" id="wl-count">
               {watchlist.length}

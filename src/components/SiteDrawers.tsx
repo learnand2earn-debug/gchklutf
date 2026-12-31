@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useUI } from "@/context/WatchlistContext";
 import { SafeImage } from "@/components/SafeImage";
+import { Icon } from "@/components/Icon";
 
 interface WatchlistCard {
   id: number;
@@ -66,16 +67,19 @@ export function SiteDrawers({
     return () => controller.abort();
   }, [wlOpen, watchlist, wlMap]);
 
+  if (!navOpen && !wlOpen) return null;
+
   return (
     <>
       <div
-        className={`drawer-overlay${navOpen || wlOpen ? " open" : ""}`}
+        className="drawer-overlay open"
         id="drawer-overlay"
         onClick={closeDrawers}
       />
 
+      {navOpen ? (
       <nav
-        className={`drawer${navOpen ? " open" : ""}`}
+        className="drawer open"
         id="drawer"
         aria-label="Browse menu"
       >
@@ -87,7 +91,7 @@ export function SiteDrawers({
             aria-label="Close"
             onClick={closeDrawers}
           >
-            <span className="mater-icons">close</span>
+            <Icon name="close" />
           </button>
         </div>
 
@@ -176,9 +180,11 @@ export function SiteDrawers({
           ))}
         </ul>
       </nav>
+      ) : null}
 
+      {wlOpen ? (
       <aside
-        className={`drawer${wlOpen ? " open" : ""}`}
+        className="drawer open"
         id="wl-drawer"
         aria-label="Saved Watchlist"
       >
@@ -190,7 +196,7 @@ export function SiteDrawers({
             aria-label="Close"
             onClick={closeDrawers}
           >
-            <span className="mater-icons">close</span>
+            <Icon name="close" />
           </button>
         </div>
 
@@ -211,7 +217,7 @@ export function SiteDrawers({
               return (
                 <div className="wl-item" key={a.id}>
                   <Link href={`/anime/${a.id}`} onClick={closeDrawers}>
-                    <SafeImage src={a.poster} alt={a.nt} />
+                    <SafeImage loading="lazy" decoding="async" width={48} height={68} src={a.poster} alt={a.nt} />
                   </Link>
                   <div className="wl-info">
                     <Link
@@ -234,7 +240,7 @@ export function SiteDrawers({
                     aria-label={`Remove ${a.nt} from watchlist`}
                     onClick={() => toggleWatchlist(a.id)}
                   >
-                    <span className="mater-icons">close</span>
+                    <Icon name="close" />
                   </button>
                 </div>
               );
@@ -242,6 +248,7 @@ export function SiteDrawers({
           )}
         </div>
       </aside>
+      ) : null}
     </>
   );
 }

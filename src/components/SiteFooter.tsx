@@ -8,7 +8,7 @@ export function SiteFooter() {
         <div className="f-grid">
           <div className="f-brand">
             <Link href="/">
-              <img src="/assets/img/logo.svg" alt="NiniAnimeNox" />
+              <img src="/assets/img/logo.svg" alt="NiniAnimeNox" width={209} height={38} />
             </Link>
             <p>
               NiniAnimeNox is your curated Hindi dubbed anime directory for live
@@ -16,41 +16,44 @@ export function SiteFooter() {
             </p>
           </div>
           <div className="f-col">
-            <h4>Explore</h4>
+            <h3>Explore</h3>
             <ul>
               <li>
-                <Link href="/">Home</Link>
+                <Link href="/" prefetch={false}>Home</Link>
               </li>
               <li>
-                <Link href="/search?watch=1">
+                <Link href="/search?watch=1" prefetch={false}>
                   Live Watch Stream ({LIVE_WATCH_COUNT})
                 </Link>
               </li>
               <li>
-                <Link href="/search?orderby=date">Latest Uploads</Link>
+                <Link href="/search?orderby=date" prefetch={false}>Latest Uploads</Link>
               </li>
               <li>
-                <Link href="/search?orderby=popular">Most Popular</Link>
+                <Link href="/search?orderby=popular" prefetch={false}>Most Popular</Link>
+              </li>
+              <li>
+                <a href="/feed.xml">RSS Feed</a>
               </li>
             </ul>
           </div>
           <div className="f-col">
-            <h4>Categories</h4>
+            <h3>Categories</h3>
             <ul>
               <li>
-                <Link href="/search?type=Hindi%20Dubbed%20Anime">Anime</Link>
+                <Link href="/search?type=Hindi%20Dubbed%20Anime" prefetch={false}>Anime</Link>
               </li>
               <li>
-                <Link href="/search?type=MOVIE">Movies</Link>
+                <Link href="/search?type=MOVIE" prefetch={false}>Movies</Link>
               </li>
               <li>
-                <Link href="/search?type=Cartoon">Cartoon</Link>
+                <Link href="/search?type=Cartoon" prefetch={false}>Cartoon</Link>
               </li>
               <li>
-                <Link href="/search?status=Ongoing">Ongoing Anime</Link>
+                <Link href="/search?status=Ongoing" prefetch={false}>Ongoing Anime</Link>
               </li>
               <li>
-                <Link href="/az-list">A-Z Complete Index</Link>
+                <Link href="/az-list" prefetch={false}>A-Z Complete Index</Link>
               </li>
             </ul>
           </div>
@@ -63,17 +66,17 @@ export function SiteFooter() {
           </div>
           <ul>
             <li>
-              <Link href="/az-list">All</Link>
+              <Link href="/az-list" prefetch={false}>All</Link>
             </li>
             <li>
-              <Link href="/az-list?letter=other">#</Link>
+              <Link href="/az-list?letter=other" prefetch={false}>#</Link>
             </li>
             <li>
-              <Link href="/az-list?letter=0-9">0-9</Link>
+              <Link href="/az-list?letter=0-9" prefetch={false}>0-9</Link>
             </li>
             {ALPHABET.map((letter) => (
               <li key={letter}>
-                <Link href={`/az-list?letter=${letter}`}>{letter}</Link>
+                <Link href={`/az-list?letter=${letter}`} prefetch={false}>{letter}</Link>
               </li>
             ))}
           </ul>

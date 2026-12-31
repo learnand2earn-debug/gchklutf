@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useUI } from "@/context/WatchlistContext";
+import { Icon } from "@/components/Icon";
 
 interface WatchlistToggleButtonProps {
   animeId: number;
@@ -18,7 +19,7 @@ export function WatchlistToggleButton({ animeId }: WatchlistToggleButtonProps) {
       type="button"
       onClick={() => toggleWatchlist(animeId)}
     >
-      <span className="mater-icons">{saved ? "bookmark" : "bookmark_border"}</span>
+      <Icon name={saved ? "bookmark" : "bookmark_border"} />
       {saved ? "Saved in Watchlist" : "Save to Watchlist"}
     </button>
   );

@@ -157,7 +157,6 @@ export const RSS_SITEMAP_SOURCES = [
   { id: 56, name: "Desi Movie Links", url: "https://desimovielinks.net/movies/anime/", feed: "https://desimovielinks.net/feed/" },
   { id: 57, name: "AllMovieLand", url: "https://allmovieland.now/movies/anime/", feed: "https://allmovieland.now/feed/" },
   { id: 58, name: "Movies Mela", url: "https://moviesmela.com.pk/genre/Animation", feed: "https://moviesmela.com.pk/feed/" },
-  { id: 59, name: "Watch Online Movies", url: "https://www.watchonline-movies.com.pk/category/animated-hindi-movies/", feed: "https://www.watchonline-movies.com.pk/feed/" },
   { id: 61, name: "Desi Cinemas", url: "https://www.desicinemas.pk/ani-mation/", feed: "https://www.desicinemas.pk/feed/" },
 ];
 

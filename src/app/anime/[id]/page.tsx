@@ -3,6 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllAnimes, getAnimeById } from "@/lib/server-catalog";
 import { getRecommendedSummaries, COLLECTIONS } from "@/lib/catalog";
+import {
+  absUrl,
+  buildAnimeFaqs,
+  buildAnimeJsonLd,
+  buildBreadcrumbJsonLd,
+  buildFaqJsonLd,
+  cleanMetaText,
+  getCategoryHref,
+  getCategoryLabel,
+} from "@/lib/seo";
 import { SafeImage } from "@/components/SafeImage";
 import { WatchlistToggleButton } from "@/components/WatchlistToggleButton";
 import { SynopsisExpander } from "@/components/SynopsisExpander";
@@ -10,6 +20,8 @@ import { ShareButtons } from "@/components/ShareButtons";
 import { DownloadsSection } from "@/components/DownloadsSection";
 import { CharactersSection } from "@/components/CharactersSection";
 import { CommentsSection } from "@/components/CommentsSection";
+import { Icon } from "@/components/Icon";
+import { JsonLd } from "@/components/JsonLd";
 
 const OVERVIEW_PARAM: Record<string, string> = {
   Genre: "genre",
@@ -23,10 +35,6 @@ interface PageProps {
 }
 
 export async function generateStaticParams() {
-  // The catalog now contains tens of thousands of titles. Prerender the curated
-  // library (original IDs <= 5634), every title with a playable stream, and the
-  // curated collections; remaining detail pages are server-rendered on demand
-  // (dynamicParams defaults to true).
   const curated = new Set<number>();
   for (const anime of getAllAnimes()) {
     if (anime.id <= 5634 || anime.watch) curated.add(anime.id);
@@ -45,11 +53,46 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { id } = await params;
   const anime = getAnimeById(parseInt(id, 10));
   if (!anime) {
-    return { title: "Anime Not Found" };
+    return { title: "Anime Not Found", robots: { index: false, follow: false } };
   }
+  const catLabel = getCategoryLabel(anime.type);
+  const title = `${anime.nt} — Watch & Download HD`;
+  const description = cleanMetaText(
+    anime.synopsis ||
+      `Watch ${anime.nt} online and download verified 720p/1080p Hindi dubbed ${catLabel} links on NiniAnimeNox.`,
+    160
+  );
+  const posterUrl = absUrl(anime.poster);
+  const keywords = [
+    anime.en || anime.nt,
+    `${anime.en || anime.nt} Hindi dubbed`,
+    `watch ${anime.en || anime.nt} online`,
+    `download ${anime.en || anime.nt} 720p 1080p`,
+    ...(anime.genres || []).slice(0, 6),
+    catLabel,
+    "NiniAnimeNox",
+  ];
+
   return {
-    title: anime.nt,
-    description: (anime.synopsis || "").replace(/\s+/g, " ").slice(0, 160),
+    title,
+    description,
+    keywords,
+    alternates: {
+      canonical: `/anime/${anime.id}`,
+    },
+    openGraph: {
+      type: anime.type === "MOVIE" ? "video.movie" : "video.tv_show",
+      title,
+      description,
+      url: absUrl(`/anime/${anime.id}`),
+      images: [{ url: posterUrl, alt: anime.nt }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [posterUrl],
+    },
   };
 }
 
@@ -63,17 +106,59 @@ export default async function AnimeDetailPage({ params }: PageProps) {
   }
 
   const related = getRecommendedSummaries(anime, 6);
+  const catLabel = getCategoryLabel(anime.type);
+  const catHref = getCategoryHref(anime.type);
+  const faqs = buildAnimeFaqs(anime);
+
+  const jsonLd = [
+    buildAnimeJsonLd(anime),
+    buildBreadcrumbJsonLd([
+      { name: "Home", url: "/" },
+      { name: catLabel, url: catHref },
+      { name: anime.en || anime.nt, url: `/anime/${anime.id}` },
+    ]),
+    buildFaqJsonLd(faqs),
+  ];
 
   return (
-    <main className="container">
+    <main className="container" id="main-content">
+      <JsonLd data={jsonLd} />
+
+      <nav className="breadcrumb" aria-label="Breadcrumb" style={{ paddingTop: 18, marginBottom: 0 }}>
+        <ol>
+          <li>
+            <Link href="/">Home</Link>
+          </li>
+          <li>
+            <Link href={catHref}>{catLabel}</Link>
+          </li>
+          <li>{anime.en || anime.nt}</li>
+        </ol>
+      </nav>
+
       <section className="detail-hero-wrap">
         <div className="detail-hero">
-          <div className="hero-bg">
-            <SafeImage id="d-bg" src={anime.poster} alt="" />
+          <div className="hero-bg" aria-hidden="true">
+            <SafeImage
+              id="d-bg"
+              src={anime.poster}
+              alt=""
+              width={480}
+              height={720}
+              decoding="async"
+            />
           </div>
           <div className="hero-flex">
             <div className="anime-image">
-              <SafeImage id="d-poster" src={anime.poster} alt={anime.nt} />
+              <SafeImage
+                id="d-poster"
+                src={anime.poster}
+                alt={anime.nt}
+                width={240}
+                height={360}
+                loading="eager"
+                fetchPriority="high"
+              />
             </div>
 
             <div className="hero-text">
@@ -98,7 +183,7 @@ export default async function AnimeDetailPage({ params }: PageProps) {
                 {anime.type ? (
                   <li>
                     <Link href={`/search?type=${encodeURIComponent(anime.type)}`}>
-                      {anime.type}
+                      {catLabel}
                     </Link>
                   </li>
                 ) : null}
@@ -122,7 +207,7 @@ export default async function AnimeDetailPage({ params }: PageProps) {
               <div className="hero-actions" id="d-watch-box">
                 {anime.watch ? (
                   <Link className="btn-primary" href={anime.watch}>
-                    <span className="mater-icons">play_circle</span>
+                    <Icon name="play_circle" />
                     Watch Live Now
                   </Link>
                 ) : null}
@@ -131,7 +216,7 @@ export default async function AnimeDetailPage({ params }: PageProps) {
                     className={anime.watch ? "btn-secondary" : "btn-primary"}
                     href="#downloads-panel"
                   >
-                    <span className="mater-icons">download</span>
+                    <Icon name="download" />
                     Downloads ({anime.dlCount || 0})
                   </a>
                 ) : null}
@@ -141,7 +226,7 @@ export default async function AnimeDetailPage({ params }: PageProps) {
               <SynopsisExpander synopsis={anime.synopsis} />
 
               <div className="hero-share">
-                <span className="t1">Share this anime</span>
+                <span className="t1">Share this title</span>
                 <div id="d-share">
                   <ShareButtons title={`${anime.nt} — NiniAnimeNox`} />
                 </div>
@@ -149,7 +234,7 @@ export default async function AnimeDetailPage({ params }: PageProps) {
             </div>
 
             <div className="ov-box">
-              <div className="ov-title">Anime Information</div>
+              <div className="ov-title">Information</div>
               <ul className="ov-list" id="d-overview">
                 {(anime.overview || []).map((row, idx) => {
                   const param = OVERVIEW_PARAM[row.label];
@@ -204,12 +289,12 @@ export default async function AnimeDetailPage({ params }: PageProps) {
                   Live Stream Ready
                 </h3>
                 <p>
-                  Watch this Hindi dubbed anime online immediately on our built-in
+                  Watch this Hindi dubbed title online immediately on our built-in
                   NiniAnimeNox player.
                 </p>
               </div>
               <Link className="btn-primary" id="d-stream-go" href={anime.watch}>
-                <span className="mater-icons">play_circle</span>
+                <Icon name="play_circle" />
                 Open Live Player
               </Link>
             </div>
@@ -220,33 +305,27 @@ export default async function AnimeDetailPage({ params }: PageProps) {
             dlCount={anime.dlCount || 0}
           />
 
-          {!anime.watch && (!anime.downloads || anime.downloads.length === 0) ? (
-            <section className="panel-box" id="d-unavailable">
-              <div className="sec-head" style={{ marginBottom: 10 }}>
-                <div className="sec-head-l">
-                  <span className="sec-bar" />
-                  <h2>Watch &amp; Downloads</h2>
-                </div>
-              </div>
-              <p style={{ margin: "0 0 14px", color: "var(--text-2)" }}>
-                Live streams and verified download links are not currently
-                available for this title. You can save it to your Watchlist or
-                explore titles with ready streams below.
-              </p>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <Link className="btn-primary" href="/search?watch=1">
-                  <span className="mater-icons">play_circle</span>
-                  Browse Live Streams
-                </Link>
-                <Link className="btn-secondary" href="/search?available=1">
-                  <span className="mater-icons">download</span>
-                  Browse Available Titles
-                </Link>
-              </div>
-            </section>
-          ) : null}
-
           <CharactersSection chars={anime.chars || []} />
+
+          <section className="panel-box" id="d-faq-panel">
+            <div className="sec-head" style={{ marginBottom: 12 }}>
+              <div className="sec-head-l">
+                <span className="sec-bar" />
+                <h2 style={{ fontSize: 18 }}>Quick Q&amp;A</h2>
+              </div>
+            </div>
+            <div className="faq-list">
+              {faqs.map((faq) => (
+                <details className="faq-item" key={faq.question}>
+                  <summary className="faq-q">
+                    <span>{faq.question}</span>
+                    <Icon name="expand_more" className="faq-chev" />
+                  </summary>
+                  <p className="faq-a">{faq.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
 
           <CommentsSection comments={anime.comments || []} />
         </div>
@@ -254,7 +333,14 @@ export default async function AnimeDetailPage({ params }: PageProps) {
         <aside>
           <div className="nox-help-card">
             <div className="nox-help-top">
-              <img src="/assets/img/nox-mascot.svg" alt="NiniAnimeNox Mascot" />
+              <img
+                src="/assets/img/nox-mascot.svg"
+                alt="NiniAnimeNox Mascot"
+                width={64}
+                height={64}
+                loading="lazy"
+                decoding="async"
+              />
               <div>
                 <h3>NiniAnimeNox Guide</h3>
                 <span>Quick Watch &amp; Download Tips</span>
@@ -267,11 +353,11 @@ export default async function AnimeDetailPage({ params }: PageProps) {
             </p>
             <div className="nox-help-btns">
               <Link className="btn-primary" href="/search?watch=1">
-                <span className="mater-icons">play_circle</span>
+                <Icon name="play_circle" />
                 Browse Live Streams
               </Link>
               <Link className="btn-secondary" href="/#schedule-section">
-                <span className="mater-icons">event</span>
+                <Icon name="event" />
                 Episode Schedule
               </Link>
             </div>
@@ -287,7 +373,14 @@ export default async function AnimeDetailPage({ params }: PageProps) {
             <div className="rel-list" id="d-related">
               {related.map((x) => (
                 <Link key={x.id} className="rel-item" href={`/anime/${x.id}`}>
-                  <SafeImage loading="lazy" src={x.poster} alt={x.nt} />
+                  <SafeImage
+                    loading="lazy"
+                    decoding="async"
+                    width={48}
+                    height={68}
+                    src={x.poster}
+                    alt={x.nt}
+                  />
                   <div style={{ minWidth: 0 }}>
                     <div className="rt clamp2">{x.nt}</div>
                     <div className="rm">

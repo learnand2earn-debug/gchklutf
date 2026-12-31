@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { SafeImage } from "@/components/SafeImage";
+import { Icon } from "@/components/Icon";
 import type { AnimeCharacter } from "@/types/anime";
 
 interface CharactersSectionProps {
@@ -34,6 +35,9 @@ export function CharactersSection({ chars }: CharactersSectionProps) {
               <div className="char-ava">
                 <SafeImage
                   loading="lazy"
+                  decoding="async"
+                  width={44}
+                  height={44}
                   src={c.char_img || NO_IMG}
                   fallbackSrc={NO_IMG}
                   alt={c.name}
@@ -53,6 +57,9 @@ export function CharactersSection({ chars }: CharactersSectionProps) {
               <div className="char-ava">
                 <SafeImage
                   loading="lazy"
+                  decoding="async"
+                  width={44}
+                  height={44}
                   src={c.va_img || NO_IMG}
                   fallbackSrc={NO_IMG}
                   alt={c.va || ""}
@@ -70,9 +77,7 @@ export function CharactersSection({ chars }: CharactersSectionProps) {
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
         >
-          <span className="mater-icons">
-            {expanded ? "expand_less" : "expand_more"}
-          </span>
+          <Icon name={expanded ? "expand_less" : "expand_more"} />
           {expanded ? "Show less" : `Show all ${chars.length} characters`}
         </button>
       ) : null}

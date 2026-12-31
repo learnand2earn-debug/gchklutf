@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { AnimeStream } from "@/types/anime";
 import { WatchlistToggleButton } from "@/components/WatchlistToggleButton";
+import { Icon } from "@/components/Icon";
 
 interface WatchPlayerClientProps {
   animeId: number;
@@ -117,7 +118,7 @@ export function WatchPlayerClient({
               onClick={() => selectEpisode(epIndex - 1)}
               title="Previous episode"
             >
-              <span className="mater-icons">skip_previous</span>
+              <Icon name="skip_previous" />
               <span>Prev</span>
             </button>
 
@@ -130,7 +131,7 @@ export function WatchPlayerClient({
               title="Next episode"
             >
               <span>Next</span>
-              <span className="mater-icons">skip_next</span>
+              <Icon name="skip_next" />
             </button>
 
             <button
@@ -140,7 +141,7 @@ export function WatchPlayerClient({
               onClick={() => setReloadNonce((n) => n + 1)}
               title="Reload video player"
             >
-              <span className="mater-icons">refresh</span>
+              <Icon name="refresh" />
               <span>Reload</span>
             </button>
 
@@ -149,7 +150,7 @@ export function WatchPlayerClient({
                 className="watch-ctrl-btn watch-ctrl-accent"
                 href={`/anime/${animeId}#downloads-panel`}
               >
-                <span className="mater-icons">download</span>
+                <Icon name="download" />
                 <span>Downloads ({dlCount})</span>
               </Link>
             ) : null}
@@ -169,7 +170,7 @@ export function WatchPlayerClient({
 
           <div className="watch-servers-row">
             <span className="watch-server-lbl">
-              <span className="mater-icons">dns</span>
+              <Icon name="dns" />
               Server:
             </span>
             <div className="watch-server-pills">
@@ -193,11 +194,11 @@ export function WatchPlayerClient({
         <div className="watch-quick-bar">
           <WatchlistToggleButton animeId={animeId} />
           <Link className="btn-secondary" href={`/anime/${animeId}`}>
-            <span className="mater-icons">info</span>
+            <Icon name="info" />
             Anime Details &amp; Cast
           </Link>
           <Link className="btn-secondary" href="/search?watch=1">
-            <span className="mater-icons">live_tv</span>
+            <Icon name="live_tv" />
             All Live Streams
           </Link>
         </div>
@@ -210,7 +211,7 @@ export function WatchPlayerClient({
             <span className="dl-badge-cnt">{episodes.length}</span>
           </div>
           <div className="watch-ep-search">
-            <span className="mater-icons">search</span>
+            <Icon name="search" />
             <input
               id="ep-search-input"
               type="text"
@@ -236,7 +237,7 @@ export function WatchPlayerClient({
                   <span className="watch-ep-num">{ep.number}</span>
                   <span className="watch-ep-label clamp1">{ep.label}</span>
                   {active ? (
-                    <span className="mater-icons watch-ep-play">play_arrow</span>
+                    <Icon name="play_arrow" className="watch-ep-play" />
                   ) : null}
                 </button>
               );

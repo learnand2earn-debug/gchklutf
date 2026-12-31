@@ -3,10 +3,18 @@
 import React, { useRef } from "react";
 import Link from "next/link";
 import { SafeImage } from "@/components/SafeImage";
-import type { AnimeSummary } from "@/types/anime";
+import { Icon } from "@/components/Icon";
+export interface TrendingItem {
+  id: number;
+  nt: string;
+  poster: string;
+  status: string;
+  watch: string;
+  dlCount: number;
+}
 
 interface TrendingRailProps {
-  items: AnimeSummary[];
+  items: TrendingItem[];
 }
 
 export function TrendingRail({ items }: TrendingRailProps) {
@@ -31,7 +39,7 @@ export function TrendingRail({ items }: TrendingRailProps) {
             aria-label="Scroll left"
             onClick={() => scrollBy(-440)}
           >
-            <span className="mater-icons">chevron_left</span>
+            <Icon name="chevron_left" />
           </button>
           <button
             className="rail-btn"
@@ -40,16 +48,34 @@ export function TrendingRail({ items }: TrendingRailProps) {
             aria-label="Scroll right"
             onClick={() => scrollBy(440)}
           >
-            <span className="mater-icons">chevron_right</span>
+            <Icon name="chevron_right" />
           </button>
         </div>
       </div>
 
       <div className="rail-strip" id="trend-strip" ref={stripRef}>
         {items.map((a, i) => (
-          <Link key={a.id} className="rank-card" href={`/anime/${a.id}`}>
+          <Link key={a.id} className="rank-card" href={`/anime/${a.id}`} prefetch={false}>
             <div className="rank-thumb">
-              <SafeImage loading="lazy" src={a.poster} alt={a.nt} />
+              {a.poster.startsWith("/") ? (
+                <img
+                  loading="lazy"
+                  decoding="async"
+                  width={196}
+                  height={294}
+                  src={a.poster}
+                  alt={a.nt}
+                />
+              ) : (
+                <SafeImage
+                  loading="lazy"
+                  decoding="async"
+                  width={196}
+                  height={294}
+                  src={a.poster}
+                  alt={a.nt}
+                />
+              )}
               <span className="rank-num">{String(i + 1).padStart(2, "0")}</span>
               {a.watch ? (
                 <span

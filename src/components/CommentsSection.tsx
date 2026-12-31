@@ -55,7 +55,7 @@ export function CommentsSection({ comments }: CommentsSectionProps) {
     return (
       <li className="comment-item" key={String(c.id)}>
         <div className="comment-card">
-          <img loading="lazy" src="/assets/img/avatar-nox.svg" alt="" />
+          <img loading="lazy" decoding="async" width={38} height={38} src="/assets/img/avatar-nox.svg" alt="" />
           <div className="comment-body">
             <div className="comment-meta-row">
               <strong>{c.author}</strong>

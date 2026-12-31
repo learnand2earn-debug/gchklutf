@@ -61,7 +61,7 @@ export function getSpotlightAnimes(): Pick<
       dur: a.dur,
       score: a.score,
       status: a.status,
-      synopsis: a.synopsis,
+      synopsis: (a.synopsis || "").replace(/\s+/g, " ").slice(0, 220),
       dlCount: a.dlCount,
       aired: a.aired,
       premiered: a.premiered,

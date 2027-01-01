@@ -125,7 +125,30 @@ export interface WatchHistoryItem {
   updatedAt: number;
 }
 
-export type TabKey = "home" | "live" | "categories" | "search" | "profile";
+export interface OfflineVaultItem {
+  key: string;
+  animeId: number;
+  title: string;
+  epLabel: string;
+  poster: string;
+  quality: string;
+  dub: string;
+  fileName: string;
+  sizeBytes: number;
+  downloadedAt: number;
+  isTs?: boolean;
+}
+
+export interface DownloadProgressEvent {
+  key: string;
+  status: "preparing" | "downloading" | "done" | "cancelled" | "error" | "needs-mirror";
+  percent: number;
+  downloadedMb: number;
+  totalMb: number;
+  error?: string;
+}
+
+export type TabKey = "home" | "live" | "downloads" | "search" | "profile";
 
 export type ScreenRoute =
   | { kind: "tab"; tab: TabKey }

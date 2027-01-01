@@ -9,6 +9,8 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -16,6 +18,11 @@ import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
+import com.getcapacitor.BridgeWebViewClient;
+
+import java.io.ByteArrayInputStream;
+import java.util.Arrays;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
 
@@ -23,9 +30,47 @@ public class MainActivity extends BridgeActivity {
     private WebChromeClient.CustomViewCallback customViewCallback;
     private int originalSystemUiVisibility;
 
+    private static final List<String> BLOCKED_AD_FRAGMENTS = Arrays.asList(
+        "otakumediapanda.bond",
+        "knobblyaglaos.com",
+        "vinnyvower.cfd",
+        "cainginplookvaluate.cfd",
+        "intellipopup.com",
+        "adsco.re",
+        "yamaexchange.com",
+        "veniammiscast.com",
+        "potencetoph.cfd",
+        "ixoraarsheen.rest",
+        "popads.net",
+        "popcash.net",
+        "doubleclick.net",
+        "googlesyndication.com",
+        "adsterra.com",
+        "propellerads.com",
+        "exoclick.com",
+        "juicyads.com",
+        "acscdn.com",
+        "histats.com",
+        "onclickalgo.com",
+        "monetag.com",
+        "betteradsystem.com",
+        "syndication.realsrv.com",
+        "mc.yandex.ru"
+    );
+
+    public static boolean isBlockedAdUrl(String url) {
+        if (url == null || url.isEmpty()) return false;
+        String lower = url.toLowerCase();
+        for (String frag : BLOCKED_AD_FRAGMENTS) {
+            if (lower.contains(frag)) return true;
+        }
+        return false;
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(OfflineVaultPlugin.class);
         super.onCreate(savedInstanceState);
 
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0d0f14"));
@@ -57,7 +102,7 @@ public class MainActivity extends BridgeActivity {
             settings.setSupportMultipleWindows(true);
             settings.setJavaScriptCanOpenWindowsAutomatically(false);
 
-            // Present standard Chrome Mobile User-Agent (remove "; wv)" WebView flag that video CDNs block)
+            // Present clean Chrome Mobile User-Agent (remove "; wv)" WebView flag)
             String defaultUa = settings.getUserAgentString();
             if (defaultUa != null && !defaultUa.isEmpty()) {
                 String cleanUa = defaultUa
@@ -66,24 +111,44 @@ public class MainActivity extends BridgeActivity {
                 settings.setUserAgentString(cleanUa);
             }
 
-            // Enable 1st & 3rd-party cookies so cross-origin video iframes & HLS players authenticate cleanly
+            // Enable 1st & 3rd-party cookies so cross-origin HLS players play seamlessly
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
             cookieManager.setAcceptThirdPartyCookies(webView, true);
 
             webView.setBackgroundColor(Color.parseColor("#0d0f14"));
+
+            // Network-level ad blocker + live HLS/MP4 stream capture for 1-click private vault downloads
+            webView.setWebViewClient(new BridgeWebViewClient(getBridge()) {
+                @Override
+                public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                    String reqUrl = request.getUrl().toString();
+                    if (isBlockedAdUrl(reqUrl)) {
+                        return new WebResourceResponse(
+                            "text/plain",
+                            "utf-8",
+                            new ByteArrayInputStream(new byte[0])
+                        );
+                    }
+                    String ref = request.getRequestHeaders() != null
+                        ? request.getRequestHeaders().get("Referer")
+                        : "";
+                    OfflineVaultPlugin.recordCapturedStream(reqUrl, ref);
+                    return super.shouldInterceptRequest(view, request);
+                }
+            });
+
             webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                 @Override
                 public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                    // Block ad-popup windows triggered by embed players so tapping Play starts video cleanly
+                    // Block popunder ad windows so tapping Play starts video on the 1st click
                     return false;
                 }
 
                 @Override
                 public void onPermissionRequest(PermissionRequest request) {
                     if (request == null) return;
-                    String[] resources = request.getResources();
-                    for (String res : resources) {
+                    for (String res : request.getResources()) {
                         if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(res)) {
                             request.grant(new String[]{PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID});
                             return;

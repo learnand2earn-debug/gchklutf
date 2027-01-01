@@ -111,20 +111,18 @@ export const CINEJOY_SOURCE = {
   name: "Cinejoy",
   origin: "https://cinejoy.art",
   categories: ["anime-in-hindi", "anime-movies-in-hindi"],
-  // Verified live embed templates (dead vidbolt/vidrift/bingeapi excluded; fastest servers first)
+  // Verified live embed templates (dead vidbolt/vidrift/bingeapi/moonflix/vidlink excluded)
   tvServers: [
-    { name: "Vidly", build: (id, s, e) => `https://vidly.pro/tv/${id}/${s}/${e}?color=e50914` },
-    { name: "VidLink (Fast HD)", build: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}?primaryColor=ff4757&autoplay=false` },
-    { name: "MoonFlix", build: (id, s, e) => `https://player.moonflix.website/tv/${id}/${s}/${e}` },
-    { name: "PlayAPI", build: (id, s, e) => `https://playapi1.pages.dev/embed/tv/${id}/${s}/${e}` },
-    { name: "VidGold", build: (id, s, e) => `https://player.vidgold.net/embed/tv/${id}/${s}/${e}` },
+    { name: "Server 1 (Vidly HD)", build: (id, s, e) => `https://vidly.pro/tv/${id}/${s}/${e}?color=e50914` },
+    { name: "Server 2 (VidFast HD)", build: (id, s, e) => `https://vidfast.pro/tv/${id}/${s}/${e}?autoPlay=false` },
+    { name: "Server 3 (PlayAPI)", build: (id, s, e) => `https://playapi1.pages.dev/embed/tv/${id}/${s}/${e}` },
+    { name: "Server 4 (VidGold)", build: (id, s, e) => `https://player.vidgold.net/embed/tv/${id}/${s}/${e}` },
   ],
   movieServers: [
-    { name: "Vidly", build: (id) => `https://vidly.pro/movie/${id}?color=e50914` },
-    { name: "VidLink (Fast HD)", build: (id) => `https://vidlink.pro/movie/${id}?primaryColor=ff4757&autoplay=false` },
-    { name: "MoonFlix", build: (id) => `https://player.moonflix.website/movie/${id}` },
-    { name: "PlayAPI", build: (id) => `https://playapi1.pages.dev/embed/movie/${id}` },
-    { name: "VidGold", build: (id) => `https://player.vidgold.net/embed/movie/${id}` },
+    { name: "Server 1 (Vidly HD)", build: (id) => `https://vidly.pro/movie/${id}?color=e50914` },
+    { name: "Server 2 (VidFast HD)", build: (id) => `https://vidfast.pro/movie/${id}?autoPlay=false` },
+    { name: "Server 3 (PlayAPI)", build: (id) => `https://playapi1.pages.dev/embed/movie/${id}` },
+    { name: "Server 4 (VidGold)", build: (id) => `https://player.vidgold.net/embed/movie/${id}` },
   ],
 };
 

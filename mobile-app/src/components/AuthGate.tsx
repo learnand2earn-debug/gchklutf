@@ -5,7 +5,13 @@ import {
   saveAuthUser,
   signInWithNativeGoogle,
 } from "../lib/nativeBridge";
-import { GoogleGIcon } from "./Icons";
+import {
+  BookmarkIcon,
+  DownloadIcon,
+  GoogleGIcon,
+  LockIcon,
+  PlaySolidIcon,
+} from "./Icons";
 
 interface AuthGateProps {
   meta?: CatalogMeta;
@@ -31,11 +37,9 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
           onSignedIn(user);
           return;
         }
-        // User cancelled or no Google account registered on device -> show manual Gmail login
         setShowManualSheet(true);
         setError("Select a Gmail account on your device or enter your Gmail below to continue.");
       } else {
-        // Browser preview mode -> open Gmail sign-in sheet
         setShowManualSheet(true);
       }
     } catch (err) {
@@ -94,10 +98,50 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
 
         <h1 className="auth-title">Hindi Dubbed Anime, Movies &amp; Cartoons</h1>
         <p className="auth-subtitle">
-          Sign in with your Google Gmail account to unlock all{" "}
+          Sign in with your Google Gmail account to unlock{" "}
           <strong>{(meta?.totalTitles || 3262).toLocaleString()}+</strong>{" "}
-          titles, live HD streaming (360p–1080p), and multi-dub downloads.
+          titles with Netflix-style private offline downloads and HD live streaming.
         </p>
+
+        {/* Member Features Unlocked After Gmail Sign-In */}
+        <div className="auth-features-grid">
+          <div className="auth-feat">
+            <span className="auth-feat-ico crimson">
+              <DownloadIcon size={16} />
+            </span>
+            <div>
+              <strong>1-Click App Downloads</strong>
+              <span>Saved privately inside app only — never in Gallery</span>
+            </div>
+          </div>
+          <div className="auth-feat">
+            <span className="auth-feat-ico gold">
+              <BookmarkIcon size={16} filled />
+            </span>
+            <div>
+              <strong>Save &amp; Watchlist</strong>
+              <span>Bookmark favorites &amp; resume episodes anytime</span>
+            </div>
+          </div>
+          <div className="auth-feat">
+            <span className="auth-feat-ico blue">
+              <PlaySolidIcon size={15} />
+            </span>
+            <div>
+              <strong>HD Live Watch</strong>
+              <span>360p, 480p, 720p &amp; 1080p ad-blocked player</span>
+            </div>
+          </div>
+          <div className="auth-feat">
+            <span className="auth-feat-ico green">
+              <LockIcon size={15} />
+            </span>
+            <div>
+              <strong>Private Offline Vault</strong>
+              <span>Watch saved episodes offline without internet</span>
+            </div>
+          </div>
+        </div>
 
         <div className="auth-stats">
           <div className="auth-stat">
@@ -109,8 +153,8 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
             <span>Live Watch</span>
           </div>
           <div className="auth-stat">
-            <strong>{Math.round((meta?.totalDownloads || 120000) / 1000)}K+</strong>
-            <span>HD Links</span>
+            <strong>360p–1080p</strong>
+            <span>HD Quality</span>
           </div>
         </div>
 
@@ -171,8 +215,8 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
         {error ? <p className="auth-error">{error}</p> : null}
 
         <p className="auth-footnote">
-          Your Gmail profile stays saved securely on your device to sync your
-          Watchlist and Continue Watching history.
+          Your Gmail profile keeps your Saved Watchlist, Continue Watching, and
+          Private In-App Downloads securely organized.
         </p>
       </div>
     </div>

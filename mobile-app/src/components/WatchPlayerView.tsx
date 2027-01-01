@@ -1,22 +1,44 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { MobileStream, MobileSummary, WatchHistoryItem } from "../types";
-import { loadAnimeStream } from "../lib/catalog";
+import type {
+  DownloadProgressEvent,
+  MobileAnimeDetail,
+  MobileStream,
+  MobileSummary,
+  OfflineVaultItem,
+  WatchHistoryItem,
+} from "../types";
+import { loadAnimeDetail, loadAnimeStream } from "../lib/catalog";
 import {
   loadPreferredQuality,
   openExternalUrl,
   savePreferredQuality,
 } from "../lib/nativeBridge";
-import { BackIcon, BookmarkIcon, RefreshIcon } from "./Icons";
+import {
+  playOfflineDownload,
+  resolveBestDownloadSource,
+  startOfflineDownload,
+} from "../lib/offlineVault";
+import {
+  BackIcon,
+  BookmarkIcon,
+  CheckIcon,
+  DownloadIcon,
+  RefreshIcon,
+} from "./Icons";
 
 interface WatchPlayerViewProps {
   animeId: number;
   initialEpIndex?: number;
   summary?: MobileSummary;
   inWatchlist: boolean;
+  downloadsByKey: Map<string, OfflineVaultItem>;
+  activeProgress: Record<string, DownloadProgressEvent>;
   onToggleWatchlist: (id: number) => void;
   onBack: () => void;
   onOpenDetail: (id: number) => void;
   onRecordHistory: (item: WatchHistoryItem) => void;
+  onRefreshVault: () => void;
+  onToast: (msg: string) => void;
 }
 
 type QualityId = "360p" | "480p" | "720p" | "1080p";
@@ -32,7 +54,6 @@ function applyQuality(rawUrl: string, quality: QualityId): string {
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.toLowerCase();
-    // Apply native YouTube quality hint; keep third-party HLS embed URLs untouched so players never 403/break
     if (host.includes("youtube.com") || host.includes("youtube-nocookie.com")) {
       const vqMap: Record<QualityId, string> = {
         "360p": "medium",
@@ -55,12 +76,17 @@ export function WatchPlayerView({
   initialEpIndex = 0,
   summary,
   inWatchlist,
+  downloadsByKey,
+  activeProgress,
   onToggleWatchlist,
   onBack,
   onOpenDetail,
   onRecordHistory,
+  onRefreshVault,
+  onToast,
 }: WatchPlayerViewProps) {
   const [stream, setStream] = useState<MobileStream | null>(null);
+  const [detail, setDetail] = useState<MobileAnimeDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [epIndex, setEpIndex] = useState(initialEpIndex);
   const [serverIndex, setServerIndex] = useState(0);
@@ -80,14 +106,17 @@ export function WatchPlayerView({
     setServerIndex(0);
     setSelectedSeason("All");
     setEpFilter("");
-    loadAnimeStream(animeId).then((res) => {
-      if (!alive) return;
-      setStream(res);
-      if (res && res.episodes && initialEpIndex >= res.episodes.length) {
-        setEpIndex(0);
+    Promise.all([loadAnimeStream(animeId), loadAnimeDetail(animeId)]).then(
+      ([res, det]) => {
+        if (!alive) return;
+        setStream(res);
+        setDetail(det);
+        if (res && res.episodes && initialEpIndex >= res.episodes.length) {
+          setEpIndex(0);
+        }
+        setLoading(false);
       }
-      setLoading(false);
-    });
+    );
     return () => {
       alive = false;
     };
@@ -123,7 +152,8 @@ export function WatchPlayerView({
     return episodes
       .map((ep, idx) => ({ ep, idx }))
       .filter(({ ep }) => {
-        if (selectedSeason !== "All" && ep.season !== selectedSeason) return false;
+        if (selectedSeason !== "All" && ep.season !== selectedSeason)
+          return false;
         if (!q) return true;
         return (
           String(ep.number).toLowerCase().includes(q) ||
@@ -141,10 +171,58 @@ export function WatchPlayerView({
   const iframeSrc = currentServer ? applyQuality(currentServer.url, quality) : "";
   const isYouTube = /youtube\.com|youtu\.be/i.test(iframeSrc);
 
+  const epKey =
+    episodes.length > 1 ? `anime_${animeId}_ep_${epIndex}` : `anime_${animeId}_full`;
+  const epSaved = downloadsByKey.get(epKey);
+  const epProg = activeProgress[epKey];
+  const isDownloading =
+    epProg &&
+    (epProg.status === "preparing" || epProg.status === "downloading");
+
+  const handleSaveCurrentEpisode = async () => {
+    if (epSaved) {
+      const played = await playOfflineDownload(epKey);
+      if (!played) onToast("Saved privately in App Downloads");
+      return;
+    }
+    const epLabel = currentEp?.label || `Episode ${currentEp?.number || 1}`;
+    const src = resolveBestDownloadSource({
+      detail,
+      stream,
+      epIndex,
+      quality,
+      dub: "All",
+    });
+    onToast(`Saving ${epLabel} (${quality}) privately inside App...`);
+    try {
+      await startOfflineDownload({
+        key: epKey,
+        animeId,
+        title: summary?.en || stream?.title || "Anime",
+        epLabel,
+        poster: summary?.poster || "",
+        quality,
+        dub: detail?.dubs?.[0] || "Official Hindi Dub",
+        directUrl: src.directUrl,
+        embedUrl: currentServer?.url || src.embedUrl,
+        fallbackUrl: src.fallbackUrl,
+        useCaptured: true,
+      });
+      setTimeout(onRefreshVault, 1000);
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : "Could not save offline");
+    }
+  };
+
   return (
     <div className="watch-screen">
       <div className="detail-topbar">
-        <button type="button" className="icon-btn" onClick={onBack} aria-label="Go back">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onBack}
+          aria-label="Go back"
+        >
           <BackIcon />
         </button>
         <span className="detail-topbar-title">
@@ -165,7 +243,7 @@ export function WatchPlayerView({
           <div className="player-placeholder">Loading stream player...</div>
         ) : !iframeSrc ? (
           <div className="player-placeholder">
-            Stream unavailable. Try Download Links on the anime page.
+            Stream unavailable. Tap Back to use 1-click Download.
           </div>
         ) : (
           <iframe
@@ -174,7 +252,7 @@ export function WatchPlayerView({
             title={`${summary?.en || "Anime"} ${currentEp?.label || ""}`}
             className="player-iframe"
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy={isYouTube ? "strict-origin-when-cross-origin" : "no-referrer"}
+            referrerPolicy={isYouTube ? "strict-origin-when-cross-origin" : "origin"}
           />
         )}
       </div>
@@ -183,7 +261,9 @@ export function WatchPlayerView({
         <div className="watch-ep-bar">
           <div>
             <div className="watch-now-playing">
-              {currentEp ? currentEp.label || `Episode ${currentEp.number}` : "Select Episode"}
+              {currentEp
+                ? currentEp.label || `Episode ${currentEp.number}`
+                : "Select Episode"}
             </div>
             <div className="watch-now-sub">
               {summary?.en || stream?.title} · {quality}
@@ -215,46 +295,54 @@ export function WatchPlayerView({
           </div>
         </div>
 
-        <div className="control-block">
-          <div className="control-label-row">
-            <span className="control-label">Video Quality</span>
-            <div className="watch-mini-actions">
-              {iframeSrc ? (
-                <button
-                  type="button"
-                  className="reload-btn"
-                  onClick={() => void openExternalUrl(iframeSrc)}
-                >
-                  Open External
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="reload-btn"
-                onClick={() => setReloadNonce((n) => n + 1)}
-              >
-                <RefreshIcon size={14} /> Reload
-              </button>
-            </div>
-          </div>
-          <div className="quality-grid">
-            {QUALITIES.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                className={`quality-btn${quality === q.id ? " active" : ""}`}
-                onClick={() => handleQualityChange(q.id)}
-              >
-                <strong>{q.label}</strong>
-                <span>{q.sub}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {/* 1-Click Private In-App Download Button right below Player */}
+        <button
+          type="button"
+          className={`btn-netflix-dl compact${epSaved ? " saved" : ""}`}
+          onClick={() => void handleSaveCurrentEpisode()}
+        >
+          {epSaved ? (
+            <>
+              <CheckIcon size={17} />
+              <span>Saved Privately in App · Play Offline</span>
+            </>
+          ) : isDownloading ? (
+            <span>
+              {epProg.status === "preparing"
+                ? "Capturing Stream..."
+                : `Saving Offline ${epProg.percent}% (${epProg.downloadedMb} MB)`}
+            </span>
+          ) : (
+            <>
+              <DownloadIcon size={17} />
+              <span>Save Episode Offline ({quality} · In-App Only)</span>
+            </>
+          )}
+        </button>
 
         {servers.length > 0 ? (
           <div className="control-block">
-            <div className="control-label">Streaming Servers</div>
+            <div className="control-label-row">
+              <span className="control-label">Streaming Servers</span>
+              <div className="watch-mini-actions">
+                {iframeSrc ? (
+                  <button
+                    type="button"
+                    className="reload-btn"
+                    onClick={() => void openExternalUrl(iframeSrc)}
+                  >
+                    External
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="reload-btn"
+                  onClick={() => setReloadNonce((n) => n + 1)}
+                >
+                  <RefreshIcon size={14} /> Reload
+                </button>
+              </div>
+            </div>
             <div className="chip-scroll">
               {servers.map((srv, idx) => (
                 <button
@@ -273,15 +361,30 @@ export function WatchPlayerView({
           </div>
         ) : null}
 
-        {summary && summary.dlCount > 0 ? (
-          <button
-            type="button"
-            className="btn-outline-full"
-            onClick={() => onOpenDetail(animeId)}
-          >
-            View All {summary.dlCount} Download Links &amp; Dubs
-          </button>
-        ) : null}
+        <div className="control-block">
+          <div className="control-label">Video Quality</div>
+          <div className="quality-grid">
+            {QUALITIES.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                className={`quality-btn${quality === q.id ? " active" : ""}`}
+                onClick={() => handleQualityChange(q.id)}
+              >
+                <strong>{q.label}</strong>
+                <span>{q.sub}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="btn-outline-full"
+          onClick={() => onOpenDetail(animeId)}
+        >
+          Title Details &amp; Episodes
+        </button>
 
         {seasons.length > 1 ? (
           <div className="control-block">
@@ -289,7 +392,9 @@ export function WatchPlayerView({
             <div className="chip-scroll">
               <button
                 type="button"
-                className={`filter-pill${selectedSeason === "All" ? " active" : ""}`}
+                className={`filter-pill${
+                  selectedSeason === "All" ? " active" : ""
+                }`}
                 onClick={() => setSelectedSeason("All")}
               >
                 All Seasons ({episodes.length})
@@ -298,7 +403,9 @@ export function WatchPlayerView({
                 <button
                   key={s}
                   type="button"
-                  className={`filter-pill${selectedSeason === s ? " active" : ""}`}
+                  className={`filter-pill${
+                    selectedSeason === s ? " active" : ""
+                  }`}
                   onClick={() => setSelectedSeason(s)}
                 >
                   {s}
@@ -310,7 +417,9 @@ export function WatchPlayerView({
 
         <div className="control-block">
           <div className="control-label-row">
-            <span className="control-label">Episodes ({visibleEpisodes.length})</span>
+            <span className="control-label">
+              Episodes ({visibleEpisodes.length})
+            </span>
             {episodes.length > 15 ? (
               <input
                 id="ep-mini-search"
@@ -345,7 +454,7 @@ export function WatchPlayerView({
             ))}
           </div>
           <p className="player-tip">
-            Tip: If a server buffers, tap another Server or switch Quality (360p–1080p) above.
+            Tip: Ad-blocker is active. If a server takes a moment, switch Server above.
           </p>
         </div>
       </div>

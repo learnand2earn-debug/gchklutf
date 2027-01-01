@@ -4,7 +4,9 @@ import { StatusBar, Style } from "@capacitor/status-bar";
 import { Capacitor } from "@capacitor/core";
 import type {
   AuthUser,
+  DownloadProgressEvent,
   MobileSummary,
+  OfflineVaultItem,
   ScreenRoute,
   TabKey,
   WatchHistoryItem,
@@ -19,6 +21,14 @@ import {
   saveWatchlist,
   signOutUser,
 } from "./lib/nativeBridge";
+import {
+  clearAllOfflineDownloads,
+  deleteOfflineDownload,
+  formatBytes,
+  listOfflineDownloads,
+  playOfflineDownload,
+  subscribeDownloadProgress,
+} from "./lib/offlineVault";
 import { AuthGate } from "./components/AuthGate";
 import { AnimeCard } from "./components/AnimeCard";
 import { DetailView } from "./components/DetailView";
@@ -27,14 +37,16 @@ import { SafePoster } from "./components/SafePoster";
 import {
   BookmarkIcon,
   CloseIcon,
-  GridIcon,
+  DownloadIcon,
   HomeIcon,
+  LockIcon,
   LogoutIcon,
   PlayCircleIcon,
   PlaySolidIcon,
   SearchIcon,
   ShuffleIcon,
   StarIcon,
+  TrashIcon,
   UserIcon,
 } from "./components/Icons";
 
@@ -47,23 +59,32 @@ export default function App() {
   const [watchlist, setWatchlist] = useState<number[]>([]);
   const [history, setHistory] = useState<WatchHistoryItem[]>([]);
 
+  // Private In-App Offline Downloads Vault
+  const [vaultItems, setVaultItems] = useState<OfflineVaultItem[]>([]);
+  const [vaultTotalBytes, setVaultTotalBytes] = useState(0);
+  const [activeProgress, setActiveProgress] = useState<
+    Record<string, DownloadProgressEvent>
+  >({});
+
   // Navigation stack
   const [stack, setStack] = useState<ScreenRoute[]>([{ kind: "tab", tab: "home" }]);
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [toast, setToast] = useState("");
   const lastBackPressRef = useRef(0);
 
-  // Browse / Search / Category / Live state (isolated per tab so filters never clash!)
+  // Browse / Search / Live state
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchCatFilter, setSearchCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
-  const [catFilter, setCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
-  const [liveCatFilter, setLiveCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
+  const [searchCatFilter, setSearchCatFilter] = useState<
+    "ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon"
+  >("ALL");
   const [genreFilter, setGenreFilter] = useState<string>("ALL");
   const [watchOnlyFilter, setWatchOnlyFilter] = useState(false);
   const [sortBy, setSortBy] = useState<"popular" | "latest" | "rating">("popular");
+  const [liveCatFilter, setLiveCatFilter] = useState<
+    "ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon"
+  >("ALL");
   const [liveSortBy, setLiveSortBy] = useState<"popular" | "latest" | "rating">("popular");
   const [livePage, setLivePage] = useState(1);
-  const [catPage, setCatPage] = useState(1);
   const [searchPage, setSearchPage] = useState(1);
   const [scheduleDayIdx, setScheduleDayIdx] = useState(0);
 
@@ -73,10 +94,19 @@ export default function App() {
     setToast(msg);
     setTimeout(() => {
       setToast((cur) => (cur === msg ? "" : cur));
-    }, 2200);
+    }, 2400);
   }, []);
 
-  // Boot: StatusBar + Auth + Catalog + Watchlist + History
+  const refreshVault = useCallback(() => {
+    listOfflineDownloads()
+      .then(({ items, totalBytes }) => {
+        setVaultItems(items);
+        setVaultTotalBytes(totalBytes);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Boot: StatusBar + Auth + Catalog + Watchlist + History + Private Vault
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
       StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
@@ -88,14 +118,37 @@ export default function App() {
       loadCatalog(),
       loadWatchlist(),
       loadWatchHistory(),
-    ]).then(([savedUser, loadedCat, savedWl, savedHist]) => {
+      listOfflineDownloads(),
+    ]).then(([savedUser, loadedCat, savedWl, savedHist, vault]) => {
       setUser(savedUser);
       setCatalog(loadedCat);
       setWatchlist(savedWl);
       setHistory(savedHist);
+      setVaultItems(vault.items);
+      setVaultTotalBytes(vault.totalBytes);
       setAuthChecked(true);
     });
-  }, []);
+
+    const unsub = subscribeDownloadProgress((ev) => {
+      setActiveProgress((prev) => {
+        const next = { ...prev };
+        if (ev.status === "done" || ev.status === "cancelled" || ev.status === "error") {
+          delete next[ev.key];
+        } else {
+          next[ev.key] = ev;
+        }
+        return next;
+      });
+      if (ev.status === "done") {
+        refreshVault();
+        showToast("Download complete! Saved privately in App Downloads.");
+      } else if (ev.status === "error" || ev.status === "needs-mirror") {
+        showToast(ev.error || "Download interrupted — tap again to retry.");
+      }
+    });
+
+    return unsub;
+  }, [refreshVault, showToast]);
 
   // Hardware Android Back button handler
   useEffect(() => {
@@ -124,7 +177,14 @@ export default function App() {
     };
   }, [showToast]);
 
-  // Spotlight auto-rotate on Home
+  const downloadsByKey = useMemo(() => {
+    const map = new Map<string, OfflineVaultItem>();
+    for (const item of vaultItems) {
+      map.set(item.key, item);
+    }
+    return map;
+  }, [vaultItems]);
+
   const spotlightItems = useMemo(() => {
     if (!catalog) return [];
     return catalog.collections.spotlight
@@ -154,7 +214,9 @@ export default function App() {
   }, []);
 
   const goBack = useCallback(() => {
-    setStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ kind: "tab", tab: "home" }]));
+    setStack((prev) =>
+      prev.length > 1 ? prev.slice(0, -1) : [{ kind: "tab", tab: "home" }]
+    );
   }, []);
 
   const handleToggleWatchlist = useCallback(
@@ -187,6 +249,7 @@ export default function App() {
         .trim();
       setSearchQuery(cleaned || title);
       setSearchCatFilter("ALL");
+      setGenreFilter("ALL");
       setWatchOnlyFilter(false);
       setSearchPage(1);
       navigateTab("search");
@@ -196,20 +259,24 @@ export default function App() {
 
   const handleOpenCategory = useCallback(
     (type: "Hindi Dubbed Anime" | "MOVIE" | "Cartoon") => {
-      setCatFilter(type);
+      setSearchQuery("");
+      setSearchCatFilter(type);
       setGenreFilter("ALL");
-      setCatPage(1);
-      navigateTab("categories");
+      setWatchOnlyFilter(false);
+      setSearchPage(1);
+      navigateTab("search");
     },
     [navigateTab]
   );
 
   const handleOpenGenre = useCallback(
     (genre: string) => {
-      setCatFilter("ALL");
+      setSearchQuery("");
+      setSearchCatFilter("ALL");
       setGenreFilter(genre);
-      setCatPage(1);
-      navigateTab("categories");
+      setWatchOnlyFilter(false);
+      setSearchPage(1);
+      navigateTab("search");
     },
     [navigateTab]
   );
@@ -227,6 +294,31 @@ export default function App() {
     setUser(null);
     setStack([{ kind: "tab", tab: "home" }]);
   }, []);
+
+  const handleDeleteVaultItem = useCallback(
+    async (key: string) => {
+      await deleteOfflineDownload(key);
+      refreshVault();
+      showToast("Removed from App Downloads");
+    },
+    [refreshVault, showToast]
+  );
+
+  const handleClearVault = useCallback(async () => {
+    await clearAllOfflineDownloads();
+    refreshVault();
+    showToast("Cleared all private app downloads");
+  }, [refreshVault, showToast]);
+
+  const handlePlayVaultItem = useCallback(
+    async (item: OfflineVaultItem) => {
+      const played = await playOfflineDownload(item.key);
+      if (!played) {
+        showToast("Offline playback runs natively on Android APK");
+      }
+    },
+    [showToast]
+  );
 
   // Precomputed lists
   const latestItems = useMemo(() => {
@@ -275,26 +367,12 @@ export default function App() {
 
   const visibleGenres = useMemo(() => {
     if (!catalog) return [];
-    const top = catalog.meta.genres.slice(0, 22).map((g) => g.name);
+    const top = catalog.meta.genres.slice(0, 18).map((g) => g.name);
     if (genreFilter !== "ALL" && !top.includes(genreFilter)) {
       return [genreFilter, ...top];
     }
     return top;
   }, [catalog, genreFilter]);
-
-  const categoryItems = useMemo(() => {
-    if (!catalog) return [];
-    const list = catalog.summaries.filter((s) => {
-      if (catFilter !== "ALL" && s.type !== catFilter) return false;
-      if (genreFilter !== "ALL" && !s.genres.includes(genreFilter)) return false;
-      return true;
-    });
-    return [...list].sort((a, b) => {
-      if (sortBy === "rating") return (b.score || 0) - (a.score || 0);
-      if (sortBy === "latest") return (b.date || "").localeCompare(a.date || "");
-      return b.viewsN - a.viewsN;
-    });
-  }, [catalog, catFilter, genreFilter, sortBy]);
 
   const searchResults = useMemo(() => {
     if (!catalog) return [];
@@ -303,6 +381,7 @@ export default function App() {
     const list = catalog.summaries.filter((s) => {
       if (watchOnlyFilter && !s.watch) return false;
       if (searchCatFilter !== "ALL" && s.type !== searchCatFilter) return false;
+      if (genreFilter !== "ALL" && !s.genres.includes(genreFilter)) return false;
       if (tokens.length === 0) return true;
       const hay = `${s.en} ${s.nt} ${s.genres.join(" ")} ${(s.dubs || []).join(" ")}`.toLowerCase();
       return tokens.every((t) => hay.includes(t));
@@ -317,7 +396,7 @@ export default function App() {
       if (sortBy === "latest") return (b.date || "").localeCompare(a.date || "");
       return b.viewsN - a.viewsN;
     });
-  }, [catalog, searchQuery, watchOnlyFilter, searchCatFilter, sortBy]);
+  }, [catalog, searchQuery, watchOnlyFilter, searchCatFilter, genreFilter, sortBy]);
 
   const watchlistItems = useMemo(() => {
     if (!catalog) return [];
@@ -326,7 +405,8 @@ export default function App() {
       .filter((x): x is MobileSummary => Boolean(x));
   }, [catalog, watchlist]);
 
-  // Splash loading
+  const activeDownloadsList = Object.values(activeProgress);
+
   if (!authChecked || !catalog) {
     return (
       <div className="boot-screen">
@@ -337,12 +417,10 @@ export default function App() {
     );
   }
 
-  // Mandatory Gmail Login Gate
   if (!user) {
     return <AuthGate meta={catalog.meta} onSignedIn={setUser} />;
   }
 
-  // Detail & Watch screens overlay the tab bar cleanly
   if (currentRoute.kind === "detail") {
     return (
       <div className="app-shell">
@@ -351,11 +429,15 @@ export default function App() {
           summary={catalog.byId.get(currentRoute.id)}
           allSummaries={catalog.summaries}
           inWatchlist={watchlist.includes(currentRoute.id)}
+          downloadsByKey={downloadsByKey}
+          activeProgress={activeProgress}
           onToggleWatchlist={handleToggleWatchlist}
           onBack={goBack}
-          onOpenWatch={(id) => openWatch(id, 0)}
+          onOpenWatch={openWatch}
           onSelectAnime={openDetail}
           onSelectGenre={handleOpenGenre}
+          onRefreshVault={refreshVault}
+          onToast={showToast}
         />
         {toast ? <div className="app-toast">{toast}</div> : null}
       </div>
@@ -370,10 +452,14 @@ export default function App() {
           initialEpIndex={currentRoute.epIndex || 0}
           summary={catalog.byId.get(currentRoute.id)}
           inWatchlist={watchlist.includes(currentRoute.id)}
+          downloadsByKey={downloadsByKey}
+          activeProgress={activeProgress}
           onToggleWatchlist={handleToggleWatchlist}
           onBack={goBack}
           onOpenDetail={openDetail}
           onRecordHistory={handleRecordHistory}
+          onRefreshVault={refreshVault}
+          onToast={showToast}
         />
         {toast ? <div className="app-toast">{toast}</div> : null}
       </div>
@@ -385,7 +471,6 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Top Native App Header */}
       <header className="m-header">
         <button
           type="button"
@@ -428,12 +513,10 @@ export default function App() {
         </div>
       </header>
 
-      {/* Tab Content */}
       <main className="m-main">
         {/* === HOME TAB === */}
         {activeTab === "home" ? (
           <div className="tab-view">
-            {/* Hero Spotlight */}
             {hero ? (
               <section className="hero-banner">
                 <SafePoster
@@ -470,7 +553,7 @@ export default function App() {
                       className="btn-hero-detail"
                       onClick={() => openDetail(hero.id)}
                     >
-                      Details &amp; DL
+                      Download &amp; Info
                     </button>
                   </div>
                   <div className="hero-dots">
@@ -492,7 +575,9 @@ export default function App() {
             <section className="home-section">
               <div className="section-row">
                 <h2 className="section-heading">Categories</h2>
-                <span className="section-sub">{catalog.meta.totalTitles.toLocaleString()} titles</span>
+                <span className="section-sub">
+                  {catalog.meta.totalTitles.toLocaleString()} titles
+                </span>
               </div>
               <div className="cat-cards-grid">
                 <button
@@ -572,7 +657,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* Latest Hindi Dubbed Releases */}
+            {/* Latest Releases */}
             <section className="home-section">
               <div className="section-row">
                 <h2 className="section-heading">Latest Releases</h2>
@@ -580,10 +665,11 @@ export default function App() {
                   type="button"
                   className="see-all-btn"
                   onClick={() => {
-                    setCatFilter("ALL");
+                    setSearchQuery("");
+                    setSearchCatFilter("ALL");
                     setGenreFilter("ALL");
                     setSortBy("latest");
-                    navigateTab("categories");
+                    navigateTab("search");
                   }}
                 >
                   Browse all
@@ -627,17 +713,19 @@ export default function App() {
                   ))}
                 </div>
                 <div className="schedule-list">
-                  {(scheduleDays[scheduleDayIdx]?.[1] || []).slice(0, 8).map((entry, i) => (
-                    <button
-                      key={`${entry.title}-${i}`}
-                      type="button"
-                      className="schedule-row"
-                      onClick={() => handleSearchFromTitle(entry.title)}
-                    >
-                      <span className="schedule-title">{entry.title}</span>
-                      <span className="schedule-ep">{entry.episode}</span>
-                    </button>
-                  ))}
+                  {(scheduleDays[scheduleDayIdx]?.[1] || [])
+                    .slice(0, 8)
+                    .map((entry, i) => (
+                      <button
+                        key={`${entry.title}-${i}`}
+                        type="button"
+                        className="schedule-row"
+                        onClick={() => handleSearchFromTitle(entry.title)}
+                      >
+                        <span className="schedule-title">{entry.title}</span>
+                        <span className="schedule-ep">{entry.episode}</span>
+                      </button>
+                    ))}
                 </div>
               </section>
             ) : null}
@@ -650,8 +738,8 @@ export default function App() {
             <div className="tab-hero-head">
               <h1>Live Watch Streams</h1>
               <p>
-                {liveItems.length} verified Hindi dubbed streams ·{" "}
-                {catalog.meta.totalStreamEpisodes.toLocaleString()} episodes · 360p to 1080p HD
+                {liveItems.length} verified streams ·{" "}
+                {catalog.meta.totalStreamEpisodes.toLocaleString()} episodes · Ad-Blocked HD Player
               </p>
             </div>
             <div className="chip-scroll">
@@ -705,94 +793,136 @@ export default function App() {
           </div>
         ) : null}
 
-        {/* === CATEGORIES TAB === */}
-        {activeTab === "categories" ? (
+        {/* === PRIVATE IN-APP DOWNLOADS TAB (NETFLIX STYLE) === */}
+        {activeTab === "downloads" ? (
           <div className="tab-view padded">
             <div className="tab-hero-head">
-              <h1>Browse Catalog</h1>
-              <p>{categoryItems.length.toLocaleString()} titles matching your filters</p>
+              <h1>My Downloads</h1>
+              <p>
+                {vaultItems.length} offline{" "}
+                {vaultItems.length === 1 ? "video" : "videos"} ·{" "}
+                {formatBytes(vaultTotalBytes)} in Private App Vault
+              </p>
             </div>
 
-            <div className="chip-scroll">
-              {(
-                [
-                  ["ALL", `All (${catalog.meta.totalTitles})`],
-                  ["Hindi Dubbed Anime", `Anime (${catalog.meta.animeCount})`],
-                  ["MOVIE", `Movies (${catalog.meta.movieCount})`],
-                  ["Cartoon", `Cartoon (${catalog.meta.cartoonCount})`],
-                ] as const
-              ).map(([val, label]) => (
-                <button
-                  key={val}
-                  type="button"
-                  className={`filter-pill${catFilter === val ? " active" : ""}`}
-                  onClick={() => {
-                    setCatFilter(val);
-                    setCatPage(1);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="vault-banner">
+              <LockIcon size={16} />
+              <div>
+                <strong>100% Private In-App Storage</strong>
+                <span>
+                  Videos stay locked inside NiniAnimeNox and never appear in your
+                  phone Gallery. Watch offline anytime.
+                </span>
+              </div>
             </div>
 
-            <div className="chip-scroll">
-              <button
-                type="button"
-                className={`genre-chip${genreFilter === "ALL" ? " active" : ""}`}
-                onClick={() => {
-                  setGenreFilter("ALL");
-                  setCatPage(1);
-                }}
-              >
-                All Genres
-              </button>
-              {visibleGenres.map((gName) => (
-                <button
-                  key={gName}
-                  type="button"
-                  className={`genre-chip${genreFilter === gName ? " active" : ""}`}
-                  onClick={() => {
-                    setGenreFilter(gName);
-                    setCatPage(1);
-                  }}
-                >
-                  {gName}
-                </button>
-              ))}
-            </div>
-
-            <div className="sort-row">
-              {(["popular", "latest", "rating"] as const).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className={`qual-chip${sortBy === s ? " active" : ""}`}
-                  onClick={() => setSortBy(s)}
-                >
-                  {s === "popular" ? "Popular" : s === "latest" ? "Latest" : "Top Rated"}
-                </button>
-              ))}
-            </div>
-
-            <div className="cards-grid-3">
-              {categoryItems.slice(0, catPage * PAGE_SIZE).map((item) => (
-                <AnimeCard key={item.id} item={item} onSelect={openDetail} />
-              ))}
-            </div>
-            {catPage * PAGE_SIZE < categoryItems.length ? (
-              <button
-                type="button"
-                className="btn-load-more"
-                onClick={() => setCatPage((p) => p + 1)}
-              >
-                Load More ({categoryItems.length - catPage * PAGE_SIZE} remaining)
-              </button>
+            {activeDownloadsList.length > 0 ? (
+              <section className="detail-section">
+                <h2 className="section-heading">
+                  Downloading Now ({activeDownloadsList.length})
+                </h2>
+                <div className="vault-list">
+                  {activeDownloadsList.map((ev) => (
+                    <div key={ev.key} className="vault-progress-card">
+                      <div className="vault-prog-top">
+                        <strong>
+                          {ev.status === "preparing"
+                            ? "Preparing stream..."
+                            : `Saving privately (${ev.percent}%)`}
+                        </strong>
+                        <span>{ev.downloadedMb} MB</span>
+                      </div>
+                      <div className="vault-bar-track">
+                        <div
+                          className="vault-bar-fill"
+                          style={{ width: `${Math.max(5, ev.percent)}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
             ) : null}
+
+            {vaultItems.length === 0 ? (
+              <div className="empty-vault-box">
+                <div className="empty-vault-ico">
+                  <DownloadIcon size={30} />
+                </div>
+                <h3>No Offline Downloads Yet</h3>
+                <p>
+                  Open any Anime, Movie, or Cartoon and tap the 1-click{" "}
+                  <strong>Download</strong> button to save episodes privately
+                  inside the app.
+                </p>
+                <button
+                  type="button"
+                  className="btn-hero-play"
+                  style={{ width: "100%", marginTop: 8 }}
+                  onClick={() => navigateTab("live")}
+                >
+                  Find Something to Download
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="section-row" style={{ marginTop: 14 }}>
+                  <h2 className="section-heading">
+                    Saved Videos ({vaultItems.length})
+                  </h2>
+                  <button
+                    type="button"
+                    className="see-all-btn"
+                    onClick={() => void handleClearVault()}
+                  >
+                    Clear All
+                  </button>
+                </div>
+                <div className="vault-list">
+                  {vaultItems.map((item) => (
+                    <div key={item.key} className="vault-item-card">
+                      <button
+                        type="button"
+                        className="vault-item-main"
+                        onClick={() => void handlePlayVaultItem(item)}
+                      >
+                        <div className="vault-thumb">
+                          <SafePoster
+                            src={item.poster}
+                            alt={item.title}
+                            className="m-poster-img"
+                          />
+                          <span className="nf-ep-play-dot">
+                            <PlaySolidIcon size={14} />
+                          </span>
+                        </div>
+                        <div className="vault-item-info">
+                          <strong>{item.title}</strong>
+                          <span className="vault-item-sub">
+                            {item.epLabel} · {item.quality}
+                          </span>
+                          <span className="vault-item-meta">
+                            {formatBytes(item.sizeBytes)} · Offline Ready
+                          </span>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label="Delete offline video"
+                        onClick={() => void handleDeleteVaultItem(item.key)}
+                      >
+                        <TrashIcon size={17} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         ) : null}
 
-        {/* === SEARCH TAB === */}
+        {/* === SEARCH & BROWSE TAB === */}
         {activeTab === "search" ? (
           <div className="tab-view padded">
             <div className="search-box-sticky">
@@ -810,7 +940,6 @@ export default function App() {
                     setSearchQuery(e.target.value);
                     setSearchPage(1);
                   }}
-                  autoFocus
                 />
                 {searchQuery ? (
                   <button
@@ -833,14 +962,14 @@ export default function App() {
                     setSearchPage(1);
                   }}
                 >
-                  ● Live Watch Only
+                  ● Live Only
                 </button>
                 {(
                   [
-                    ["ALL", "All"],
-                    ["Hindi Dubbed Anime", "Anime"],
-                    ["MOVIE", "Movies"],
-                    ["Cartoon", "Cartoon"],
+                    ["ALL", `All (${catalog.meta.totalTitles})`],
+                    ["Hindi Dubbed Anime", `Anime (${catalog.meta.animeCount})`],
+                    ["MOVIE", `Movies (${catalog.meta.movieCount})`],
+                    ["Cartoon", `Cartoon (${catalog.meta.cartoonCount})`],
                   ] as const
                 ).map(([val, label]) => (
                   <button
@@ -856,6 +985,45 @@ export default function App() {
                   </button>
                 ))}
               </div>
+
+              <div className="chip-scroll">
+                <button
+                  type="button"
+                  className={`genre-chip${genreFilter === "ALL" ? " active" : ""}`}
+                  onClick={() => {
+                    setGenreFilter("ALL");
+                    setSearchPage(1);
+                  }}
+                >
+                  All Genres
+                </button>
+                {visibleGenres.map((gName) => (
+                  <button
+                    key={gName}
+                    type="button"
+                    className={`genre-chip${genreFilter === gName ? " active" : ""}`}
+                    onClick={() => {
+                      setGenreFilter(gName);
+                      setSearchPage(1);
+                    }}
+                  >
+                    {gName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="sort-row">
+              {(["popular", "latest", "rating"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`qual-chip${sortBy === s ? " active" : ""}`}
+                  onClick={() => setSortBy(s)}
+                >
+                  {s === "popular" ? "Popular" : s === "latest" ? "Latest" : "Top Rated"}
+                </button>
+              ))}
             </div>
 
             <div className="search-count-bar">
@@ -865,13 +1033,14 @@ export default function App() {
 
             {searchResults.length === 0 ? (
               <div className="empty-state">
-                <p>No titles matched "{searchQuery}".</p>
+                <p>No titles matched your filter.</p>
                 <button
                   type="button"
                   className="mini-btn primary"
                   onClick={() => {
                     setSearchQuery("");
                     setSearchCatFilter("ALL");
+                    setGenreFilter("ALL");
                     setWatchOnlyFilter(false);
                   }}
                 >
@@ -920,24 +1089,30 @@ export default function App() {
             </section>
 
             <div className="profile-stats-row">
+              <button
+                type="button"
+                className="p-stat-box"
+                onClick={() => navigateTab("downloads")}
+              >
+                <strong>{vaultItems.length}</strong>
+                <span>Downloads</span>
+              </button>
               <div className="p-stat-box">
                 <strong>{watchlistItems.length}</strong>
-                <span>Watchlist</span>
+                <span>Saved</span>
               </div>
               <div className="p-stat-box">
                 <strong>{history.length}</strong>
                 <span>Watched</span>
-              </div>
-              <div className="p-stat-box">
-                <strong>{catalog.meta.totalTitles.toLocaleString()}</strong>
-                <span>Catalog</span>
               </div>
             </div>
 
             {history.length > 0 ? (
               <section className="home-section">
                 <div className="section-row">
-                  <h2 className="section-heading">Recently Watched ({history.length})</h2>
+                  <h2 className="section-heading">
+                    Recently Watched ({history.length})
+                  </h2>
                   <button
                     type="button"
                     className="see-all-btn"
@@ -955,7 +1130,11 @@ export default function App() {
                       onClick={() => openWatch(h.id, h.epIndex)}
                     >
                       <div className="continue-poster">
-                        <SafePoster src={h.poster} alt={h.title} className="m-poster-img" />
+                        <SafePoster
+                          src={h.poster}
+                          alt={h.title}
+                          className="m-poster-img"
+                        />
                         <div className="continue-play-overlay">
                           <PlaySolidIcon size={20} />
                         </div>
@@ -971,12 +1150,14 @@ export default function App() {
             <section className="home-section">
               <div className="section-row">
                 <h2 className="section-heading">
-                  <BookmarkIcon size={17} filled /> My Watchlist ({watchlistItems.length})
+                  <BookmarkIcon size={17} filled /> Saved Watchlist (
+                  {watchlistItems.length})
                 </h2>
               </div>
               {watchlistItems.length === 0 ? (
                 <div className="empty-inline">
-                  Tap the bookmark icon on any Anime, Movie, or Cartoon to save it here.
+                  Tap Save to Watchlist on any Anime, Movie, or Cartoon to keep it
+                  here.
                 </div>
               ) : (
                 <div className="cards-grid-3">
@@ -997,13 +1178,13 @@ export default function App() {
             </button>
 
             <div className="app-version-foot">
-              NiniAnimeNox Android App v1.0.0 · Complete Bundled Catalog
+              NiniAnimeNox Android App v1.0.0 · Private Offline Vault Enabled
             </div>
           </div>
         ) : null}
       </main>
 
-      {/* Bottom Native Navigation Bar */}
+      {/* Bottom Native Navigation Bar (Netflix Style: Home, Live, Downloads, Search, Profile) */}
       <nav className="bottom-nav" aria-label="Bottom navigation">
         <button
           type="button"
@@ -1023,11 +1204,16 @@ export default function App() {
         </button>
         <button
           type="button"
-          className={`bnav-item${activeTab === "categories" ? " active" : ""}`}
-          onClick={() => navigateTab("categories")}
+          className={`bnav-item${activeTab === "downloads" ? " active" : ""}`}
+          onClick={() => navigateTab("downloads")}
         >
-          <GridIcon size={21} />
-          <span>Categories</span>
+          <span className="bnav-icon-wrap">
+            <DownloadIcon size={21} />
+            {vaultItems.length > 0 ? (
+              <span className="bnav-badge">{vaultItems.length}</span>
+            ) : null}
+          </span>
+          <span>Downloads</span>
         </button>
         <button
           type="button"

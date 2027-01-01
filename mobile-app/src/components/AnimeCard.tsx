@@ -36,9 +36,7 @@ export const AnimeCard = React.memo(function AnimeCard({
               {item.score.toFixed(1)}
             </span>
           ) : null}
-          {item.dlCount > 0 ? (
-            <span className="badge-dl">{item.dlCount} DL</span>
-          ) : null}
+          <span className="badge-dl">HD</span>
         </div>
       </div>
       <div className="m-card-title">{item.en || item.nt}</div>

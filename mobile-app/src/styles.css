@@ -1436,3 +1436,372 @@ button {
   color: var(--muted);
   text-align: center;
 }
+
+
+/* AuthGate Feature Highlights */
+.auth-features-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+.auth-feat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(13, 15, 20, 0.7);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 9px 11px;
+}
+.auth-feat strong {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.auth-feat span:last-child {
+  display: block;
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.auth-feat-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.auth-feat-ico.crimson {
+  background: rgba(255, 71, 87, 0.16);
+  color: var(--crimson);
+}
+.auth-feat-ico.gold {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--gold);
+}
+.auth-feat-ico.blue {
+  background: rgba(59, 130, 246, 0.18);
+  color: #60a5fa;
+}
+.auth-feat-ico.green {
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+}
+
+/* Netflix-Style 1-Click Private Download Button & Controls */
+.btn-netflix-dl {
+  height: 46px;
+  border-radius: 14px;
+  background: #242b3d;
+  border: 1px solid #354059;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+.btn-netflix-dl.compact {
+  height: 42px;
+  font-size: 13px;
+}
+.btn-netflix-dl.saved {
+  background: rgba(74, 222, 128, 0.15);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #4ade80;
+}
+.btn-netflix-dl.downloading {
+  background: rgba(255, 71, 87, 0.16);
+  border-color: rgba(255, 71, 87, 0.5);
+  color: #fda4af;
+}
+.vault-controls-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vault-privacy-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #86efac;
+  background: rgba(74, 222, 128, 0.08);
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.vault-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vault-picker-lbl {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+  min-width: 50px;
+}
+.qual-filter-row.tight {
+  margin: 0;
+}
+.chip-scroll.tight {
+  padding-bottom: 0;
+}
+.filter-pill.sm {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+
+/* Netflix-Style Episodes List with Per-Episode 1-Click Download Icon */
+.nf-episodes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 8px;
+}
+.nf-ep-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px 10px 8px 8px;
+}
+.nf-ep-play-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.nf-ep-thumb {
+  position: relative;
+  width: 78px;
+  height: 50px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+.nf-ep-play-dot {
+  position: absolute;
+  inset: 0;
+  background: rgba(13, 15, 20, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.nf-ep-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nf-ep-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nf-ep-text span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.nf-ep-dl-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.nf-ep-dl-btn.done {
+  background: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #4ade80;
+}
+.nf-ep-dl-btn.busy {
+  background: rgba(255, 71, 87, 0.16);
+  border-color: var(--crimson);
+  color: var(--crimson);
+}
+.nf-pct {
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* Private App Downloads Tab (My Downloads Vault) */
+.vault-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: rgba(74, 222, 128, 0.09);
+  border: 1px solid rgba(74, 222, 128, 0.25);
+  border-radius: 14px;
+  padding: 12px;
+  color: #86efac;
+  margin-bottom: 14px;
+}
+.vault-banner strong {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+.vault-banner span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #bbf7d0;
+}
+.empty-vault-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 18px;
+  text-align: center;
+}
+.empty-vault-ico {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: rgba(255, 71, 87, 0.14);
+  color: var(--crimson);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+.empty-vault-box h3 {
+  margin: 0 0 6px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 17px;
+}
+.empty-vault-box p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.vault-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+.vault-item-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 8px;
+}
+.vault-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.vault-thumb {
+  position: relative;
+  width: 72px;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface-2);
+  flex-shrink: 0;
+}
+.vault-item-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vault-item-info strong {
+  font-size: 13.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vault-item-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.vault-item-meta {
+  font-size: 11px;
+  font-weight: 700;
+  color: #4ade80;
+}
+.vault-progress-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.vault-prog-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.vault-bar-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.vault-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--crimson), var(--gold));
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.bnav-icon-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.bnav-badge {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--crimson);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}

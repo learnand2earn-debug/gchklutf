@@ -170,23 +170,40 @@ export function stripTags(html) {
 
 export function cleanText(s) {
   return decodeHtml(String(s || ""))
+    .replace(/\\?u00([0-9a-f]{2})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/⁄/g, "/")
     .normalize("NFKC")
     .replace(/\s+/g, " ")
     .trim();
 }
 
 export function normTitleKey(s) {
-  return cleanText(s)
+  let t = cleanText(s)
+    // Strip trailing pipe metadata (e.g., "| EP-09 Added", "| Complete Season Pack", "|| Watch in Highest Quality")
+    .replace(/\s*\|.*$/g, "")
+    // Strip duplicated comma-separated SEO suffix if first half already has the title
+    .replace(/,\s*([^,]{8,})$/, (m, tail) =>
+      /(hindi|subbed|dubbed|movie|download|episodes?)/i.test(tail) ? "" : m
+    )
     .toLowerCase()
+    // Strip diacritics (fiancé -> fiance)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/\([^)]*\)/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
+    .replace(/\{[^}]*\}/g, " ")
+    // Normalize possessives (devils' / devil's -> devil)
+    .replace(/['’]s\b/g, "")
+    .replace(/s['’](?=\s|$)/g, "")
     .replace(
-      /\b(hindi|tamil|telugu|malayalam|bengali|kannada|marathi|urdu|english|japanese|jap|eng|multi[\s-]?audio|dual[\s-]?audio|dubbed|dub|subbed|sub|download|watch online free|watch online|full movie|full|movie|series|season\s*\d+|s\d+|part\s*\d+|480p|720p|1080p|2160p|4k|hd|web[\s-]?dl|bluray|blu[\s-]?ray|hdtv|hevc|10bit|x264|x265|aac|esub|esubs|episodes?|complete|all episodes?)\b/g,
+      /\b(hindi|tamil|telugu|malayalam|bengali|kannada|marathi|urdu|english|japanese|jap|eng|multi[\s-]?audio|dual[\s-]?audio|dubbed|dubs?|subbed|sub|donload|download|watch online free|watch online|watch in highest quality|full movie|full|movie|series|(?:1st|2nd|3rd|\d+th)\s*season|season\s*\d+|s\d+|part\s*\d+|ep[\s-]?\d+|episode\s*\d+|\d+-\d+|480p|720p|1080p|2160p|4k|hd|web[\s-]?dl|bluray|blu[\s-]?ray|hdtv|hevc|10bit|x264|x265|aac|ddp?\d(?:\.\d)?|esub|esubs|episodes?|complete|all episodes?|pack|added|updated|different|ova)\b/g,
       " "
     )
     .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\bin\s*$/g, "")
     .replace(/\s+/g, " ")
     .trim();
+  return t;
 }
 
 export function seasonToken(...texts) {
@@ -274,8 +291,15 @@ export function cleanGenres(list) {
     if (!raw || typeof raw !== "string") continue;
     const trimmed = cleanText(raw);
     const lower = trimmed.toLowerCase();
-    if (!trimmed || trimmed.length > 32 || GENRE_DROP.has(lower)) continue;
-    if (/^(480p|720p|1080p|4k|hd|fhd|episode|season|download)/i.test(lower)) continue;
+    if (!trimmed || trimmed.length > 26 || GENRE_DROP.has(lower)) continue;
+    if (
+      /\b(480p|720p|1080p|2160p|4k|hd|fhd|episode|season|download|dubbed|subbed|dub|sub|hindi|tamil|telugu|english|japanese|chinese|korean|donghua|cartoon|cartoons|anime|animes|web-dl|bluray|hevc)\b/i.test(
+        lower
+      )
+    ) {
+      continue;
+    }
+    if (/^[a-z0-9]+-[a-z0-9]+-[a-z0-9]+/.test(lower)) continue;
     const mapped = GENRE_RENAME.get(lower) || trimmed;
     if (!seen.has(mapped)) {
       seen.add(mapped);
@@ -290,7 +314,7 @@ export async function extractVerifiedDownloads(html, baseUrl) {
   const seen = new Set();
   const re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   const hostHint =
-    /(hubcloud|hubdrive|gdrive|drive\.google|mega\.nz|mediafire|dropbox|pixeldrain|gofile|pdisk|filepress|fastdl|krakenfiles|mixdrop|1fichier|filesfly|gateway-download|\/download|\/dl\/|\/drive\/|razorshell|gdflix|filebee|hsalinks|gplinks|ouo\.io|mxdrop|telegram|t\.me|terabox|sfile|filevault|zfile|gdtot|gdlink)/i;
+    /(archive\.toonworld4all\.me|hubcloud|hubdrive|gdrive|drive\.google|mega\.nz|mediafire|dropbox|pixeldrain|gofile|pdisk|filepress|fastdl|krakenfiles|mixdrop|1fichier|filesfly|gateway-download|\/episode\/|\/download|\/dl\/|\/drive\/|razorshell|gdflix|filebee|hsalinks|gplinks|ouo\.io|mxdrop|telegram|t\.me|terabox|sfile|filevault|zfile|gdtot|gdlink)/i;
   const labelHint =
     /(download|480p|720p|1080p|2160p|4k|episode|ep\s*\d|season|batch|zip|gdrive|mega|hubcloud|pixeldrain|telegram)/i;
 
@@ -307,7 +331,7 @@ export async function extractVerifiedDownloads(html, baseUrl) {
     if (seen.has(url)) continue;
     seen.add(url);
     candidates.push({ text, url });
-    if (candidates.length >= 40) break;
+    if (candidates.length >= 150) break;
   }
 
   const verified = [];

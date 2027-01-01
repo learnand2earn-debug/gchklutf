@@ -176,6 +176,7 @@ export const FAKE_OR_NON_ANIME_PATTERNS = [
   /\bseries\s+to\s+watch\b/i,
   /\bof\s+all\s+time\s*:/i,
   /\b(alias\s+rukmini|hello\s+kadhal|watch\s+online\s+hd\s+print\s+free\s+download)\b/i,
+  /\b(concepto,\s*definici[oó]n|tipos\s+y\s+ejemplos|qu[eé]\s+es\s+un\s+paradigma)\b/i,
 ];
 
 export const HENTAI_TITLE_PATTERNS = [

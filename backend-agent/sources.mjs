@@ -98,6 +98,12 @@ export const WP_SOURCES = [
     origin: "https://fackyhindidonghuas.in",
     endpoints: [{ base: "posts", kind: "anime", typeLabel: "Hindi Dubbed Anime" }],
   },
+  {
+    id: 65,
+    name: "ToonWorld4All",
+    origin: "https://toonworld4all.me",
+    endpoints: [{ base: "posts", kind: "anime", typeLabel: "Hindi Dubbed Anime" }],
+  },
 ];
 
 export const CINEJOY_SOURCE = {

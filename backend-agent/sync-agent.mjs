@@ -158,13 +158,43 @@ function isJunkTitle(title) {
   return /^(page not found|home|contact|about|dmca|privacy|disclaimer|all movies list|latest episodes|popular hindi dubbed)/i.test(t);
 }
 
+function cleanDisplayTitle(rawTitle, isMovie) {
+  let t = cleanText(rawTitle)
+    // Strip any trailing pipe release metadata ("| EP-09 Added", "| Complete Season Pack", "|| Watch in Highest Quality")
+    .replace(/\s*\|.*$/g, "")
+    // Strip comma-duplicated SEO suffix ("Suzume Movie Hindi Subbed, Suzume Movie")
+    .replace(/,\s*[^,]{6,}$/, (m) =>
+      /(hindi|subbed|dubbed|movie|download|episodes?|season)/i.test(m) ? "" : m
+    )
+    .replace(/\s*\{[^}]*\}/g, "")
+    .replace(/\s*\[[^\]]*(?:hindi|tamil|telugu|malayalam|bengali|english|japanese|eng|jap|multi|dual|480p|720p|1080p|hevc|esub|dub|sub|web-dl|bluray|complete|ongoing|episode|updated)[^\]]*\]/gi, "")
+    .replace(/\s*\([^)]*(?:hindi|tamil|telugu|english|japanese|multi[\s-]?audio|dual[\s-]?audio|480p|720p|1080p|dubbed|subbed|web-dl|bluray|esub)[^)]*\)/gi, "")
+    .replace(/\b(?:multi[\s-]?audio|dual[\s-]?audio|hindi[\s-]?dubbed|hindi[\s-]?dub|hindi[\s-]?subbed|hindi[\s-]?sub|in hindi|watch online free|watch online|watch in highest quality|full movie download|free download|donload|download|480p|720p|1080p|2160p|4k|hd|web[\s-]?dl|bluray|blu[\s-]?ray|hdtv|hevc|10bit|x264|x265|ddp?\d(?:\.\d)?|2\s*different\s*dubs|esub|esubs|uncut|unrated|all episodes?|complete series|complete season pack|season pack|\d+-\d+\s*episodes?|episodes?|dubbed|subbed)\b/gi, " ")
+    .replace(/\s*[,&/|–—-]+\s*$/g, "")
+    .replace(/\s+\bin\s*$/i, "")
+    .replace(/\s*[,&/|–—-]+\s*$/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  if (!isMovie) {
+    // Strip trailing "Season X" or "2nd Season" from canonical series display name (1 Anime = 1 Card)
+    const stripped = t
+      .replace(/\s*[-:–—]?\s*(?:(?:1st|2nd|3rd|\d+th)\s*season|(?:season|s)\s*\d+)\s*$/i, "")
+      .replace(/\s*[,&/|–—-]+\s*$/g, "")
+      .trim();
+    if (stripped.length >= 3) t = stripped;
+  }
+  return t.length >= 3 ? t : cleanText(rawTitle);
+}
+
 // ============================================================
-// ADAPTER 1: WordPress REST API Sites (14 sites)
+// ADAPTER 1: WordPress REST API Sites (15 sites incl. ToonWorld4All)
+// Uses orderby=modified so newly added daily episodes on existing ongoing
+// anime posts are detected and merged automatically!
 // ============================================================
-async function syncWordPressSite(site, seenUrls) {
+async function syncWordPressSite(site, seenUrlModified) {
   const records = [];
   for (const ep of site.endpoints) {
-    const url = `${site.origin}/wp-json/wp/v2/${ep.base}?per_page=20&orderby=date&order=desc&_embed`;
+    const url = `${site.origin}/wp-json/wp/v2/${ep.base}?per_page=25&orderby=modified&order=desc&_embed`;
     const r = await fetchSafe(url, 15000, "application/json");
     if (!r.ok) continue;
     let posts;
@@ -177,7 +207,10 @@ async function syncWordPressSite(site, seenUrls) {
 
     for (const p of posts) {
       const link = p.link || "";
-      if (!link || seenUrls.has(link)) continue;
+      const modStamp = p.modified || p.date || "";
+      if (!link) continue;
+      // Skip only if we already processed this exact URL at this exact modified timestamp!
+      if (seenUrlModified[link] && seenUrlModified[link] === modStamp) continue;
       const title = cleanText(stripTags(p.title?.rendered || ""));
       if (isJunkTitle(title)) continue;
 
@@ -203,15 +236,51 @@ async function syncWordPressSite(site, seenUrls) {
       const dlLinks = await extractVerifiedDownloads(html, link);
       const ytEpisodes = await extractVerifiedYouTubeEmbeds(html);
 
+      const hasSeasonOrEp = /season\s*\d+|(?:1st|2nd|3rd|\d+th)\s*season|episode\s*\d+|\bep[\s-]?\d+|\d+-\d+\s*episodes?/i.test(
+        title
+      );
+      const termSuggestsMovie = rawTerms.some((t) => /\bmovies?\b/i.test(t));
       const isMovie =
         ep.kind === "movie" ||
-        (/\bmovie\b/i.test(title) && !/season\s*\d+|episode\s*\d+/i.test(title));
+        (!hasSeasonOrEp &&
+          (/\bmovie\b/i.test(title) ||
+            termSuggestsMovie ||
+            (/\(\d{4}\)/.test(title) && dlLinks.length <= 4 && ytEpisodes.length === 0)));
+
+      const dubTag = /crunchyroll/i.test(title)
+        ? "Crunchyroll Hindi Dub"
+        : /sony\s*yay/i.test(title)
+        ? "Sony YAY! Hindi Dub"
+        : /hungama/i.test(title)
+        ? "Hungama TV Dub"
+        : /cartoon\s*network/i.test(title)
+        ? "Cartoon Network Dub"
+        : /disney/i.test(title)
+        ? "Disney Hindi Dub"
+        : /netflix/i.test(title)
+        ? "Netflix Hindi Dub"
+        : /fan\s*dub/i.test(title)
+        ? "Fan Dubbed"
+        : /multi[\s-]?audio/i.test(title)
+        ? "Multi-Audio (Hindi)"
+        : /dual[\s-]?audio/i.test(title)
+        ? "Dual-Audio (Hindi)"
+        : /hindi\s*sub/i.test(title) && !/hindi\s*dub/i.test(title)
+        ? "Hindi Subbed"
+        : "Official Hindi Dub";
+
+      const seasonMatch = title.match(/\bseason\s*(\d+)\b/i);
+      const packLabel = seasonMatch
+        ? `[${site.name}] Season ${seasonMatch[1]} Download Links`
+        : `[${site.name}] Download Links`;
 
       records.push({
         sourceId: site.id,
         sourceName: site.name,
         sourceUrl: link,
-        title,
+        modifiedStamp: modStamp,
+        title: cleanDisplayTitle(title, isMovie),
+        rawTitle: title,
         slug: p.slug || "",
         poster,
         synopsis,
@@ -223,9 +292,10 @@ async function syncWordPressSite(site, seenUrls) {
           ? "Ongoing"
           : "Completed",
         year: (String(p.date || "").match(/\d{4}/) || [])[0] || "",
-        date: p.date || new Date().toISOString(),
+        date: p.modified || p.date || new Date().toISOString(),
+        dub: dubTag,
         downloads: dlLinks.length
-          ? [{ label: `[${site.name}] Download Links`, links: dlLinks }]
+          ? [{ label: packLabel, dub: dubTag, links: dlLinks }]
           : [],
         episodes: ytEpisodes,
       });
@@ -530,7 +600,7 @@ async function main() {
     const streams = JSON.parse(fs.readFileSync(streamsPath, "utf8"));
     const collections = JSON.parse(fs.readFileSync(collectionsPath, "utf8"));
 
-    let state = { lastRun: null, seenUrls: [], runs: 0 };
+    let state = { lastRun: null, seenUrls: [], seenUrlModified: {}, runs: 0 };
     if (fs.existsSync(STATE_PATH)) {
       try {
         state = JSON.parse(fs.readFileSync(STATE_PATH, "utf8"));
@@ -539,6 +609,7 @@ async function main() {
 
     // Build deduplication indexes from existing catalog + state
     const seenUrls = new Set(state.seenUrls || []);
+    const seenUrlModified = { ...(state.seenUrlModified || {}) };
     const animeById = new Map();
     const summaryById = new Map();
     const usedSlugs = new Set();
@@ -595,7 +666,7 @@ async function main() {
     log(`Polling ${wpList.length} WordPress APIs, Cinejoy API, ${blList.length} Blogger feeds, and ${rssList.length} RSS feeds...`);
 
     const [wpResults, cinejoyRecords, bloggerResults, rssResults] = await Promise.all([
-      runPool(wpList, 5, (s) => syncWordPressSite(s, seenUrls)),
+      runPool(wpList, 5, (s) => syncWordPressSite(s, seenUrlModified)),
       syncCinejoy(seenUrls),
       runPool(blList, 4, (s) => syncBloggerSite(s, seenUrls)),
       runPool(rssList, 6, (s) => syncRssSite(s, seenUrls)),
@@ -617,11 +688,17 @@ async function main() {
     let newDownloadsCount = 0;
     let postersGenerated = 0;
     const newlyCreatedIds = [];
+    const enrichedWithNewContentIds = [];
 
     for (const rec of incoming) {
-      if (rec.sourceUrl) seenUrls.add(rec.sourceUrl);
-      // Enforce content policy: block poems, Indian-made cartoons, and fake/live-action entries
-      if (getBlockReason(rec)) continue;
+      if (rec.sourceUrl) {
+        seenUrls.add(rec.sourceUrl);
+        if (rec.modifiedStamp) {
+          seenUrlModified[rec.sourceUrl] = rec.modifiedStamp;
+        }
+      }
+      // Enforce content policy: block poems, Indian-made cartoons, Hentai/18+, and fake/live-action entries
+      if (getBlockReason({ ...rec, title: rec.rawTitle || rec.title })) continue;
 
       rec.type = classifyCategory(rec);
       if (rec.type === "MOVIE") rec.status = "Movie";
@@ -635,6 +712,7 @@ async function main() {
         if (!anime || !summary) continue;
 
         let changed = false;
+        let addedContent = false;
         // Merge new downloads
         if (rec.downloads && rec.downloads.length > 0) {
           const existingUrls = new Set(
@@ -644,9 +722,21 @@ async function main() {
             const fresh = (pack.links || []).filter((l) => l.url && !existingUrls.has(l.url));
             if (fresh.length > 0) {
               for (const l of fresh) existingUrls.add(l.url);
-              anime.downloads = [...(anime.downloads || []), { label: pack.label, links: fresh }];
+              const packDub = pack.dub || rec.dub || "Official Hindi Dub";
+              anime.downloads = [
+                ...(anime.downloads || []),
+                { label: pack.label, dub: packDub, links: fresh },
+              ];
+              anime.dubs = [...new Set([...(anime.dubs || []), packDub])];
+              summary.dubs = anime.dubs;
+              if (rec.date && (!anime.date || rec.date > anime.date)) {
+                anime.date = rec.date;
+                anime.modified = rec.date;
+                summary.date = rec.date;
+              }
               newDownloadsCount += fresh.length;
               changed = true;
+              addedContent = true;
             }
           }
           if (changed) {
@@ -669,6 +759,7 @@ async function main() {
           summary.watch = `/watch/${existingId}`;
           newStreamsCount++;
           changed = true;
+          addedContent = true;
         }
 
         // Track provenance
@@ -681,6 +772,7 @@ async function main() {
         }
 
         if (changed) enrichedCount++;
+        if (addedContent) enrichedWithNewContentIds.push(existingId);
         continue;
       }
 
@@ -753,6 +845,7 @@ async function main() {
         aired: rec.year || "",
         genres: rec.genres || [],
         studios: [],
+        dubs: [rec.dub || "Official Hindi Dub"],
         watch,
         dlCount,
         date: rec.date || startedAt,
@@ -822,9 +915,10 @@ async function main() {
       log(`Stream verification done: ${JSON.stringify(verifyStats)}`);
     }
 
-    // 5. Surface newly created items in homepage "Latest" collection
-    if (newlyCreatedIds.length > 0) {
-      const mergedLatest = [...newlyCreatedIds, ...(collections.latest || [])];
+    // 5. Surface newly created items & ongoing titles with fresh daily episodes in homepage "Latest"
+    const updatedLatestIds = [...new Set([...newlyCreatedIds, ...enrichedWithNewContentIds])];
+    if (updatedLatestIds.length > 0) {
+      const mergedLatest = [...updatedLatestIds, ...(collections.latest || [])];
       collections.latest = [...new Set(mergedLatest)].slice(0, 60);
     }
 
@@ -849,12 +943,14 @@ async function main() {
 
       // Persist agent cursor state (cap seenUrls to last 60,000 for speed)
       const trimmedSeen = [...seenUrls].slice(-60000);
+      const trimmedModEntries = Object.entries(seenUrlModified).slice(-30000);
       writeJsonAtomic(
         STATE_PATH,
         {
           lastRun: startedAt,
           runs: (state.runs || 0) + 1,
           seenUrls: trimmedSeen,
+          seenUrlModified: Object.fromEntries(trimmedModEntries),
         },
         false
       );
@@ -889,11 +985,11 @@ async function main() {
     writeJsonAtomic(path.join(LOGS_DIR, "latest-report.json"), report, true);
     log(`=== Sync Complete: ${JSON.stringify(report)} ===`);
 
-    if (!DRY_RUN && newlyCreatedIds.length > 0) {
+    if (!DRY_RUN && updatedLatestIds.length > 0) {
       const changedPaths = [
         "/",
         "/search?orderby=date",
-        ...newlyCreatedIds.slice(0, 50).map((id) => `/anime/${id}`),
+        ...updatedLatestIds.slice(0, 50).map((id) => `/anime/${id}`),
       ];
       const pingRes = await pingIndexNow(changedPaths);
       log(`SEO IndexNow ping: ${JSON.stringify(pingRes)}`);

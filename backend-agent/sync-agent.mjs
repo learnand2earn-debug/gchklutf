@@ -580,10 +580,11 @@ async function main() {
       if (!cands || !cands.length) return null;
       const sameType = cands.filter((c) => c.movie === movie);
       const pool = sameType.length ? sameType : cands;
+      // Always merge same TV anime (different seasons or dubbing companies) into ONE entry
+      if (!movie) return pool[0].id;
       const exactSeason = pool.find((c) => c.season && season && c.season === season);
       if (exactSeason) return exactSeason.id;
-      const compat = pool.find((c) => !c.season || !season || c.season === season);
-      return (compat || pool[0]).id;
+      return pool[0].id;
     }
 
     // 1. Poll all active source websites

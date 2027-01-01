@@ -107,6 +107,8 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
   const [searching, setSearching] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [mobileQuery, setMobileQuery] = useState("");
+  const [mobileHits, setMobileHits] = useState<SearchHit[]>([]);
+  const [mobileSearching, setMobileSearching] = useState(false);
   const [randomLoading, setRandomLoading] = useState(false);
 
   const searchWrapRef = useRef<HTMLDivElement>(null);
@@ -130,6 +132,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
     setMobileSearchOpen(false);
   }, [pathname]);
 
+  // Desktop live search
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
@@ -164,6 +167,41 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
     };
   }, [query]);
 
+  // Mobile live search (completely isolated below header row — never collides with logo)
+  useEffect(() => {
+    const trimmed = mobileQuery.trim();
+    if (!mobileSearchOpen || trimmed.length < 2) {
+      setMobileHits([]);
+      setMobileSearching(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setMobileSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/search?q=${encodeURIComponent(trimmed)}&limit=6`,
+          { signal: controller.signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { items?: SearchHit[] };
+        setMobileHits(data.items || []);
+      } catch {
+        // Ignore aborted or failed requests
+      } finally {
+        if (!controller.signal.aborted) {
+          setMobileSearching(false);
+        }
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [mobileQuery, mobileSearchOpen]);
+
   const handleDesktopSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setDropdownOpen(false);
@@ -193,7 +231,7 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
     }
   };
 
-  const placeholderText = `Search ${totalCount.toLocaleString("en-US")}+ anime...`;
+  const placeholderText = `Search ${totalCount.toLocaleString("en-US")}+ titles...`;
 
   return (
     <header id="site-header">
@@ -287,29 +325,29 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
                   href={`/search?q=${encodeURIComponent(query.trim())}`}
                   onClick={() => setDropdownOpen(false)}
                 >
-                  View all results{" "}
-                  <Icon name="arrow_forward" />
+                  View all results <Icon name="arrow_forward" />
                 </Link>
               </div>
             </form>
           </div>
 
           <button
-            className="icon-btn h-search-btn"
+            className={`icon-btn h-search-btn${mobileSearchOpen ? " active" : ""}`}
             id="m-search-btn"
             type="button"
-            aria-label="Search"
+            aria-label={mobileSearchOpen ? "Close search" : "Open search"}
+            aria-expanded={mobileSearchOpen}
             onClick={() => {
               setMobileSearchOpen((prev) => {
                 const next = !prev;
                 if (next) {
-                  setTimeout(() => mobileInputRef.current?.focus(), 0);
+                  setTimeout(() => mobileInputRef.current?.focus(), 20);
                 }
                 return next;
               });
             }}
           >
-            <Icon name="search" />
+            <Icon name={mobileSearchOpen ? "close" : "search"} />
           </button>
 
           <button
@@ -340,20 +378,85 @@ export function SiteHeader({ totalCount }: SiteHeaderProps) {
         </div>
       </div>
 
-      <div className={`h-msearch${mobileSearchOpen ? " open" : ""}`} id="m-search">
-        <form id="m-search-form" onSubmit={handleMobileSubmit}>
-          <input
-            ref={mobileInputRef}
-            id="m-search-input"
-            type="text"
-            name="q"
-            aria-label="Search anime"
-            placeholder={placeholderText}
-            value={mobileQuery}
-            onChange={(e) => setMobileQuery(e.target.value)}
-          />
-        </form>
-      </div>
+      {mobileSearchOpen ? (
+        <div className="h-msearch open" id="m-search">
+          <form id="m-search-form" className="m-search-form" onSubmit={handleMobileSubmit} autoComplete="off">
+            <div className="m-search-field">
+              <Icon name="search" className="m-search-ico" />
+              <input
+                ref={mobileInputRef}
+                id="m-search-input"
+                type="search"
+                name="q"
+                aria-label="Search anime"
+                placeholder={placeholderText}
+                value={mobileQuery}
+                onChange={(e) => setMobileQuery(e.target.value)}
+              />
+              {mobileQuery ? (
+                <button
+                  type="button"
+                  className="m-search-clear"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    setMobileQuery("");
+                    mobileInputRef.current?.focus();
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              ) : null}
+            </div>
+            <button type="submit" className="m-search-go">
+              Search
+            </button>
+          </form>
+
+          {mobileQuery.trim().length >= 2 ? (
+            <div className="m-search-results" id="m-search-results">
+              {mobileSearching ? (
+                <div className="sr-none">Searching...</div>
+              ) : mobileHits.length > 0 ? (
+                <>
+                  <div className="items">
+                    {mobileHits.map((a) => (
+                      <Link
+                        key={a.id}
+                        className="sr-item"
+                        href={`/anime/${a.id}`}
+                        onClick={() => setMobileSearchOpen(false)}
+                      >
+                        <SafeImage loading="lazy" decoding="async" width={42} height={58} src={a.poster} alt="" />
+                        <div>
+                          <div className="t clamp2">{a.nt}</div>
+                          <div className="m">
+                            <span>{a.status}</span>
+                            {a.watch ? (
+                              <span className="sr-tag-live">Live Watch</span>
+                            ) : null}
+                            {a.dlCount ? (
+                              <span>{a.dlCount} Downloads</span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                  <Link
+                    className="sr-viewall"
+                    href={`/search?q=${encodeURIComponent(mobileQuery.trim())}`}
+                    onClick={() => setMobileSearchOpen(false)}
+                  >
+                    View all results <Icon name="arrow_forward" />
+                  </Link>
+                </>
+              ) : (
+                <div className="sr-none">No matching anime found</div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </header>
   );
 }

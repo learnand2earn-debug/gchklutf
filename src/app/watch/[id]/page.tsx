@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   getAllStreamIds,
   getAnimeById,
+  getRedirectTargetId,
   getStreamById,
 } from "@/lib/server-catalog";
 import { getRecommendedSummaries } from "@/lib/catalog";
@@ -84,6 +85,16 @@ export default async function WatchPage({ params }: WatchPageProps) {
   const numericId = parseInt(id, 10);
   const anime = Number.isFinite(numericId) ? getAnimeById(numericId) : undefined;
   const stream = Number.isFinite(numericId) ? getStreamById(numericId) : undefined;
+
+  if ((!anime || !stream) && Number.isFinite(numericId)) {
+    const targetId = getRedirectTargetId(numericId);
+    if (targetId && getStreamById(targetId)) {
+      redirect(`/watch/${targetId}`);
+    }
+    if (targetId) {
+      redirect(`/anime/${targetId}`);
+    }
+  }
 
   if (!anime || !stream || !stream.episodes.length) {
     notFound();

@@ -12,6 +12,8 @@ export interface DownloadLink {
 
 export interface DownloadPack {
   label?: string;
+  dub?: string;
+  season?: string;
   links?: DownloadLink[];
 }
 
@@ -53,6 +55,7 @@ export interface AnimeSummary {
   watch: string;
   dlCount: number;
   date: string;
+  dubs?: string[];
 }
 
 export interface AnimeItem extends AnimeSummary {
@@ -87,12 +90,14 @@ export interface StreamServer {
   name: string;
   url: string;
   type: string;
+  dub?: string;
 }
 
 export interface StreamEpisode {
   number: number | string;
   label: string;
   key: string;
+  season?: string;
   servers: StreamServer[];
 }
 

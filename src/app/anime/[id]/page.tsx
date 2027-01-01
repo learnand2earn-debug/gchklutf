@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { getAllAnimes, getAnimeById } from "@/lib/server-catalog";
+import { notFound, redirect } from "next/navigation";
+import { getAllAnimes, getAnimeById, getRedirectTargetId } from "@/lib/server-catalog";
 import { getRecommendedSummaries, COLLECTIONS } from "@/lib/catalog";
 import {
   absUrl,
@@ -99,7 +99,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AnimeDetailPage({ params }: PageProps) {
   const { id } = await params;
   const numericId = parseInt(id, 10);
-  const anime = Number.isFinite(numericId) ? getAnimeById(numericId) : undefined;
+  let anime = Number.isFinite(numericId) ? getAnimeById(numericId) : undefined;
+
+  if (!anime && Number.isFinite(numericId)) {
+    const targetId = getRedirectTargetId(numericId);
+    if (targetId) redirect(`/anime/${targetId}`);
+  }
 
   if (!anime) {
     notFound();

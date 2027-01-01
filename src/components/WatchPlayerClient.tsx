@@ -13,6 +13,35 @@ interface WatchPlayerClientProps {
   stream: AnimeStream;
 }
 
+type QualityOption = {
+  id: "360p" | "480p" | "720p" | "1080p";
+  label: string;
+  tag: string;
+};
+
+const QUALITY_OPTIONS: QualityOption[] = [
+  { id: "360p", label: "360p", tag: "Data Saver" },
+  { id: "480p", label: "480p", tag: "SD" },
+  { id: "720p", label: "720p", tag: "HD" },
+  { id: "1080p", label: "1080p", tag: "Full HD" },
+];
+
+const QUALITY_STORAGE_KEY = "ninianimenox_watch_quality_v1";
+
+function applyQualityToEmbedUrl(rawUrl: string, quality: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    // Vidly rejects extra query params with 403; keep its base URL untouched
+    if (parsed.hostname.toLowerCase().includes("vidly.pro")) {
+      return rawUrl;
+    }
+    parsed.searchParams.set("quality", quality);
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+}
+
 export function WatchPlayerClient({
   animeId,
   animeTitle,
@@ -22,12 +51,23 @@ export function WatchPlayerClient({
   const episodes = stream.episodes || [];
   const [epIndex, setEpIndex] = useState(0);
   const [serverIndex, setServerIndex] = useState(0);
+  const [quality, setQuality] = useState<QualityOption["id"]>("720p");
+  const [selectedSeason, setSelectedSeason] = useState<string>("All");
   const [epQuery, setEpQuery] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
 
-  // Sync initial episode from ?ep= query param on mount
+  // Restore saved video quality preference & ?ep= query param on mount
   useEffect(() => {
     if (typeof window === "undefined") return;
+    try {
+      const savedQ = localStorage.getItem(QUALITY_STORAGE_KEY);
+      if (savedQ === "360p" || savedQ === "480p" || savedQ === "720p" || savedQ === "1080p") {
+        setQuality(savedQ);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
     const sp = new URLSearchParams(window.location.search);
     const epParam = sp.get("ep");
     if (epParam) {
@@ -43,9 +83,27 @@ export function WatchPlayerClient({
     }
   }, [episodes]);
 
+  const seasons = useMemo(() => {
+    const s = new Set<string>();
+    for (const ep of episodes) {
+      if (ep.season) s.add(ep.season);
+    }
+    return Array.from(s);
+  }, [episodes]);
+
   const currentEpisode = episodes[epIndex] || episodes[0];
   const servers = currentEpisode?.servers || [];
   const currentServer = servers[serverIndex] || servers[0];
+
+  const handleQualityChange = (q: QualityOption["id"]) => {
+    setQuality(q);
+    setReloadNonce((n) => n + 1);
+    try {
+      localStorage.setItem(QUALITY_STORAGE_KEY, q);
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const selectEpisode = (idx: number) => {
     if (idx < 0 || idx >= episodes.length) return;
@@ -65,13 +123,16 @@ export function WatchPlayerClient({
     return episodes
       .map((ep, idx) => ({ ep, idx }))
       .filter(({ ep }) => {
+        if (selectedSeason !== "All" && ep.season && ep.season !== selectedSeason) {
+          return false;
+        }
         if (!q) return true;
         return (
           String(ep.number).toLowerCase().includes(q) ||
           (ep.label || "").toLowerCase().includes(q)
         );
       });
-  }, [episodes, epQuery]);
+  }, [episodes, epQuery, selectedSeason]);
 
   if (!currentEpisode || !currentServer) {
     return (
@@ -84,15 +145,18 @@ export function WatchPlayerClient({
   const hasPrev = epIndex > 0;
   const hasNext = epIndex < episodes.length - 1;
   const displayTitle = stream.title || animeTitle;
+  const activeQualityMeta =
+    QUALITY_OPTIONS.find((opt) => opt.id === quality) || QUALITY_OPTIONS[2];
+  const embedSrc = applyQualityToEmbedUrl(currentServer.url, quality);
 
   return (
     <div className="watch-layout">
       <div className="watch-main-col">
         <div className="watch-player-frame" id="watch-player">
           <iframe
-            key={`${currentServer.url}-${reloadNonce}`}
-            src={currentServer.url}
-            title={`${displayTitle} – ${currentEpisode.label}`}
+            key={`${embedSrc}-${reloadNonce}`}
+            src={embedSrc}
+            title={`${displayTitle} – ${currentEpisode.label} (${quality})`}
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
             allowFullScreen
             referrerPolicy="origin-when-cross-origin"
@@ -105,7 +169,7 @@ export function WatchPlayerClient({
             <h1 className="watch-title">{displayTitle}</h1>
             <span className="watch-ep-pill">
               <span className="live-dot" />
-              {currentEpisode.label}
+              {currentEpisode.label} &middot; {activeQualityMeta.label}
             </span>
           </div>
 
@@ -161,11 +225,32 @@ export function WatchPlayerClient({
           <div className="watch-now-box">
             <span className="watch-now-muted">You&apos;re watching</span>
             <strong className="watch-now-ep" id="watch-now-ep">
-              {currentEpisode.label}
+              {currentEpisode.label} &mdash; {activeQualityMeta.label} ({activeQualityMeta.tag})
             </strong>
             <span className="watch-now-tip">
-              Streaming on NiniAnimeNox &middot; Click Reload if the video takes a moment to buffer.
+              Streaming on NiniAnimeNox &middot; Pick 360p or 480p for fast mobile streaming, or use the player gear icon if available.
             </span>
+          </div>
+
+          <div className="watch-servers-row" id="watch-quality-row">
+            <span className="watch-server-lbl">
+              <Icon name="tv" />
+              Quality:
+            </span>
+            <div className="watch-server-pills" role="group" aria-label="Video quality">
+              {QUALITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`watch-srv-btn watch-q-btn${quality === opt.id ? " active" : ""}`}
+                  aria-pressed={quality === opt.id}
+                  onClick={() => handleQualityChange(opt.id)}
+                >
+                  <span>{opt.label}</span>
+                  <small className="watch-q-tag">{opt.tag}</small>
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="watch-servers-row">
@@ -185,6 +270,9 @@ export function WatchPlayerClient({
                   }}
                 >
                   {srv.name}
+                  {srv.dub && servers.length > 1 ? (
+                    <small className="watch-q-tag">{srv.dub.replace(" Hindi Dub", "")}</small>
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -195,7 +283,7 @@ export function WatchPlayerClient({
           <WatchlistToggleButton animeId={animeId} />
           <Link className="btn-secondary" href={`/anime/${animeId}`}>
             <Icon name="info" />
-            Anime Details &amp; Cast
+            Anime Details &amp; Dubs
           </Link>
           <Link className="btn-secondary" href="/search?watch=1">
             <Icon name="live_tv" />
@@ -210,6 +298,27 @@ export function WatchPlayerClient({
             <h2>Episode Lists</h2>
             <span className="dl-badge-cnt">{episodes.length}</span>
           </div>
+          {seasons.length > 1 ? (
+            <div className="watch-season-tabs" role="tablist" aria-label="Seasons">
+              <button
+                type="button"
+                className={`watch-season-btn${selectedSeason === "All" ? " active" : ""}`}
+                onClick={() => setSelectedSeason("All")}
+              >
+                All
+              </button>
+              {seasons.map((sn) => (
+                <button
+                  key={sn}
+                  type="button"
+                  className={`watch-season-btn${selectedSeason === sn ? " active" : ""}`}
+                  onClick={() => setSelectedSeason(sn)}
+                >
+                  {sn}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <div className="watch-ep-search">
             <Icon name="search" />
             <input

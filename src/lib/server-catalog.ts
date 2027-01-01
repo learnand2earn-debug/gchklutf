@@ -4,11 +4,16 @@ import type { AnimeItem, AnimeStream } from "@/types/anime";
 // See catalog.ts: avoid TypeScript literal-type inference on the large JSON.
 const animesData = require("@/data/animes.json") as AnimeItem[];
 const streamsData = require("@/data/streams.json") as Record<string, AnimeStream>;
+const redirectsData = require("@/data/id-redirects.json") as Record<string, number>;
 
 const ALL_ANIMES: AnimeItem[] = animesData as AnimeItem[];
 const STREAMS_MAP: Record<string, AnimeStream> = streamsData as Record<
   string,
   AnimeStream
+>;
+const REDIRECTS_MAP: Record<string, number> = redirectsData as Record<
+  string,
+  number
 >;
 
 const ANIME_BY_ID: Record<number, AnimeItem> = Object.create(null);
@@ -22,6 +27,11 @@ export function getAllAnimes(): AnimeItem[] {
 
 export function getAnimeById(id: number): AnimeItem | undefined {
   return ANIME_BY_ID[id];
+}
+
+export function getRedirectTargetId(id: number): number | undefined {
+  const target = REDIRECTS_MAP[String(id)];
+  return target && ANIME_BY_ID[target] ? target : undefined;
 }
 
 export function getStreamById(id: number): AnimeStream | undefined {

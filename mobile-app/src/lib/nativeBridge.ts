@@ -158,6 +158,10 @@ export async function pushWatchHistory(item: WatchHistoryItem): Promise<WatchHis
   return next;
 }
 
+export async function clearWatchHistory(): Promise<void> {
+  await removePref(HISTORY_KEY);
+}
+
 export async function loadPreferredQuality(): Promise<"360p" | "480p" | "720p" | "1080p"> {
   const raw = await readPref(QUALITY_KEY);
   if (raw === "360p" || raw === "480p" || raw === "720p" || raw === "1080p") {

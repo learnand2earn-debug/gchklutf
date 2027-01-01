@@ -31,12 +31,20 @@ const QUALITY_STORAGE_KEY = "ninianimenox_watch_quality_v1";
 function applyQualityToEmbedUrl(rawUrl: string, quality: string): string {
   try {
     const parsed = new URL(rawUrl);
-    // Vidly rejects extra query params with 403; keep its base URL untouched
-    if (parsed.hostname.toLowerCase().includes("vidly.pro")) {
-      return rawUrl;
+    const host = parsed.hostname.toLowerCase();
+    // Apply native YouTube quality hint; keep strict third-party HLS embed URLs untouched
+    if (host.includes("youtube.com") || host.includes("youtube-nocookie.com")) {
+      const vqMap: Record<string, string> = {
+        "360p": "medium",
+        "480p": "large",
+        "720p": "hd720",
+        "1080p": "hd1080",
+      };
+      parsed.searchParams.set("vq", vqMap[quality] || "hd720");
+      parsed.searchParams.set("rel", "0");
+      return parsed.toString();
     }
-    parsed.searchParams.set("quality", quality);
-    return parsed.toString();
+    return rawUrl;
   } catch {
     return rawUrl;
   }

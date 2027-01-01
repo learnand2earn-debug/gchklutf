@@ -43,6 +43,7 @@ export function DetailView({
   const [selectedDub, setSelectedDub] = useState("All");
   const [selectedQuality, setSelectedQuality] = useState<string>("All");
   const [packQuery, setPackQuery] = useState("");
+  const [packLimit, setPackLimit] = useState(30);
 
   useEffect(() => {
     let alive = true;
@@ -50,6 +51,7 @@ export function DetailView({
     setSelectedDub("All");
     setSelectedQuality("All");
     setPackQuery("");
+    setPackLimit(30);
     setExpandSynopsis(false);
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
 
@@ -286,16 +288,22 @@ export function DetailView({
 
                 {nonEmptyPacks.length > 4 ? (
                   <input
+                    id="pack-search-input"
+                    name="packSearch"
                     type="search"
+                    aria-label="Filter download packs"
                     className="pack-search-input"
                     placeholder="Filter season, episode, or dub..."
                     value={packQuery}
-                    onChange={(e) => setPackQuery(e.target.value)}
+                    onChange={(e) => {
+                      setPackQuery(e.target.value);
+                      setPackLimit(30);
+                    }}
                   />
                 ) : null}
 
                 <div className="packs-list">
-                  {filteredPacks.slice(0, 60).map((pack, idx) => (
+                  {filteredPacks.slice(0, packLimit).map((pack, idx) => (
                     <div key={`${pack.label}-${idx}`} className="dl-pack-card">
                       <div className="dl-pack-head">
                         <span className="dl-pack-title">{pack.label}</span>
@@ -316,9 +324,58 @@ export function DetailView({
                       </div>
                     </div>
                   ))}
+                  {filteredPacks.length > packLimit ? (
+                    <button
+                      type="button"
+                      className="btn-load-more"
+                      onClick={() => setPackLimit((n) => n + 40)}
+                    >
+                      Load More Packs ({filteredPacks.length - packLimit} remaining)
+                    </button>
+                  ) : null}
                   {filteredPacks.length === 0 ? (
                     <div className="empty-inline">
                       No download links match this quality/dub filter.
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            {detail ? (
+              <section className="detail-section">
+                <h2 className="section-heading">Title Info</h2>
+                <div className="info-grid">
+                  <div className="info-cell">
+                    <span>Category</span>
+                    <strong>{typeLabel}</strong>
+                  </div>
+                  <div className="info-cell">
+                    <span>Status</span>
+                    <strong>{detail.status || "Completed"}</strong>
+                  </div>
+                  {detail.premiered || detail.aired ? (
+                    <div className="info-cell">
+                      <span>Released</span>
+                      <strong>{detail.premiered || detail.aired}</strong>
+                    </div>
+                  ) : null}
+                  {detail.dur ? (
+                    <div className="info-cell">
+                      <span>Duration</span>
+                      <strong>{detail.dur}</strong>
+                    </div>
+                  ) : null}
+                  {detail.rating ? (
+                    <div className="info-cell">
+                      <span>Rating</span>
+                      <strong>{detail.rating}</strong>
+                    </div>
+                  ) : null}
+                  {detail.dubs && detail.dubs.length > 0 ? (
+                    <div className="info-cell info-cell-wide">
+                      <span>Audio / Dubs</span>
+                      <strong>{detail.dubs.join(" · ")}</strong>
                     </div>
                   ) : null}
                 </div>

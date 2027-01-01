@@ -111,22 +111,20 @@ export const CINEJOY_SOURCE = {
   name: "Cinejoy",
   origin: "https://cinejoy.art",
   categories: ["anime-in-hindi", "anime-movies-in-hindi"],
-  // Verified live embed templates (vidbolt.xyz 404 excluded)
+  // Verified live embed templates (dead vidbolt/vidrift/bingeapi excluded; fastest servers first)
   tvServers: [
-    { name: "VidGold", build: (id, s, e) => `https://player.vidgold.net/embed/tv/${id}/${s}/${e}` },
-    { name: "MoonFlix", build: (id, s, e) => `https://player.moonflix.website/tv/${id}/${s}/${e}` },
-    { name: "VidRift", build: (id, s, e) => `https://embed.vidrift.net/embed/tv/${id}/${s}/${e}?brandColor=e50914` },
     { name: "Vidly", build: (id, s, e) => `https://vidly.pro/tv/${id}/${s}/${e}?color=e50914` },
-    { name: "BingeAPI", build: (id, s, e) => `https://bingeapi.st/embed/tv/${id}/${s}/${e}` },
+    { name: "VidLink (Fast HD)", build: (id, s, e) => `https://vidlink.pro/tv/${id}/${s}/${e}?primaryColor=ff4757&autoplay=false` },
+    { name: "MoonFlix", build: (id, s, e) => `https://player.moonflix.website/tv/${id}/${s}/${e}` },
     { name: "PlayAPI", build: (id, s, e) => `https://playapi1.pages.dev/embed/tv/${id}/${s}/${e}` },
+    { name: "VidGold", build: (id, s, e) => `https://player.vidgold.net/embed/tv/${id}/${s}/${e}` },
   ],
   movieServers: [
-    { name: "VidGold", build: (id) => `https://player.vidgold.net/embed/movie/${id}` },
-    { name: "MoonFlix", build: (id) => `https://player.moonflix.website/movie/${id}` },
-    { name: "VidRift", build: (id) => `https://embed.vidrift.net/embed/movie/${id}?brandColor=e50914` },
     { name: "Vidly", build: (id) => `https://vidly.pro/movie/${id}?color=e50914` },
-    { name: "BingeAPI", build: (id) => `https://bingeapi.st/embed/movie/${id}` },
+    { name: "VidLink (Fast HD)", build: (id) => `https://vidlink.pro/movie/${id}?primaryColor=ff4757&autoplay=false` },
+    { name: "MoonFlix", build: (id) => `https://player.moonflix.website/movie/${id}` },
     { name: "PlayAPI", build: (id) => `https://playapi1.pages.dev/embed/movie/${id}` },
+    { name: "VidGold", build: (id) => `https://player.vidgold.net/embed/movie/${id}` },
   ],
 };
 

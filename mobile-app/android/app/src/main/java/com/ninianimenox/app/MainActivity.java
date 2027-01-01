@@ -3,12 +3,16 @@ package com.ninianimenox.app;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Message;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.CookieManager;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
+import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.BridgeWebChromeClient;
@@ -26,16 +30,68 @@ public class MainActivity extends BridgeActivity {
 
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0d0f14"));
 
+        // Hardware Back button exits fullscreen landscape video cleanly first
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (customVideoView != null) {
+                    exitFullscreenVideo();
+                } else {
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                    setEnabled(true);
+                }
+            }
+        });
+
         WebView webView = getBridge().getWebView();
         if (webView != null) {
             WebSettings settings = webView.getSettings();
-            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setJavaScriptEnabled(true);
             settings.setDomStorageEnabled(true);
             settings.setDatabaseEnabled(true);
-            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+            settings.setAllowFileAccess(true);
+            settings.setAllowContentAccess(true);
+            settings.setMediaPlaybackRequiresUserGesture(false);
+            settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            settings.setSupportMultipleWindows(true);
+            settings.setJavaScriptCanOpenWindowsAutomatically(false);
+
+            // Present standard Chrome Mobile User-Agent (remove "; wv)" WebView flag that video CDNs block)
+            String defaultUa = settings.getUserAgentString();
+            if (defaultUa != null && !defaultUa.isEmpty()) {
+                String cleanUa = defaultUa
+                    .replace("; wv)", ")")
+                    .replace(" Version/4.0", "");
+                settings.setUserAgentString(cleanUa);
+            }
+
+            // Enable 1st & 3rd-party cookies so cross-origin video iframes & HLS players authenticate cleanly
+            CookieManager cookieManager = CookieManager.getInstance();
+            cookieManager.setAcceptCookie(true);
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
 
             webView.setBackgroundColor(Color.parseColor("#0d0f14"));
             webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                    // Block ad-popup windows triggered by embed players so tapping Play starts video cleanly
+                    return false;
+                }
+
+                @Override
+                public void onPermissionRequest(PermissionRequest request) {
+                    if (request == null) return;
+                    String[] resources = request.getResources();
+                    for (String res : resources) {
+                        if (PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(res)) {
+                            request.grant(new String[]{PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID});
+                            return;
+                        }
+                    }
+                    super.onPermissionRequest(request);
+                }
+
                 @Override
                 public void onShowCustomView(View view, CustomViewCallback callback) {
                     if (customVideoView != null) {
@@ -67,18 +123,22 @@ public class MainActivity extends BridgeActivity {
 
                 @Override
                 public void onHideCustomView() {
-                    if (customVideoView == null) return;
-                    FrameLayout decor = (FrameLayout) getWindow().getDecorView();
-                    decor.removeView(customVideoView);
-                    customVideoView = null;
-                    getWindow().getDecorView().setSystemUiVisibility(originalSystemUiVisibility);
-                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-                    if (customViewCallback != null) {
-                        customViewCallback.onCustomViewHidden();
-                        customViewCallback = null;
-                    }
+                    exitFullscreenVideo();
                 }
             });
+        }
+    }
+
+    private void exitFullscreenVideo() {
+        if (customVideoView == null) return;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        decor.removeView(customVideoView);
+        customVideoView = null;
+        getWindow().getDecorView().setSystemUiVisibility(originalSystemUiVisibility);
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (customViewCallback != null) {
+            customViewCallback.onCustomViewHidden();
+            customViewCallback = null;
         }
     }
 }

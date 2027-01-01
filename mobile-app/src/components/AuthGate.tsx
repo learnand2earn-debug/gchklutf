@@ -139,6 +139,7 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
             </label>
             <input
               id="gmail-input"
+              name="gmail"
               type="email"
               inputMode="email"
               autoComplete="email"
@@ -153,6 +154,7 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
             </label>
             <input
               id="name-input"
+              name="displayName"
               type="text"
               autoComplete="name"
               placeholder="Your name"

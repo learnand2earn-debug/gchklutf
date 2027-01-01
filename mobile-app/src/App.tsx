@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { loadCatalog, type LoadedCatalog } from "./lib/catalog";
 import {
+  clearWatchHistory,
   getStoredAuthUser,
   loadWatchHistory,
   loadWatchlist,
@@ -52,15 +53,19 @@ export default function App() {
   const [toast, setToast] = useState("");
   const lastBackPressRef = useRef(0);
 
-  // Browse / Search / Category state
+  // Browse / Search / Category / Live state (isolated per tab so filters never clash!)
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchCatFilter, setSearchCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
   const [catFilter, setCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
+  const [liveCatFilter, setLiveCatFilter] = useState<"ALL" | "Hindi Dubbed Anime" | "MOVIE" | "Cartoon">("ALL");
   const [genreFilter, setGenreFilter] = useState<string>("ALL");
   const [watchOnlyFilter, setWatchOnlyFilter] = useState(false);
   const [sortBy, setSortBy] = useState<"popular" | "latest" | "rating">("popular");
+  const [liveSortBy, setLiveSortBy] = useState<"popular" | "latest" | "rating">("popular");
   const [livePage, setLivePage] = useState(1);
   const [catPage, setCatPage] = useState(1);
   const [searchPage, setSearchPage] = useState(1);
+  const [scheduleDayIdx, setScheduleDayIdx] = useState(0);
 
   const currentRoute = stack[stack.length - 1];
 
@@ -141,11 +146,11 @@ export default function App() {
   }, []);
 
   const openDetail = useCallback((id: number) => {
-    setStack((prev) => [...prev, { kind: "detail", id }]);
+    setStack((prev) => [...prev.slice(-14), { kind: "detail", id }]);
   }, []);
 
   const openWatch = useCallback((id: number, epIndex = 0) => {
-    setStack((prev) => [...prev, { kind: "watch", id, epIndex }]);
+    setStack((prev) => [...prev.slice(-14), { kind: "watch", id, epIndex }]);
   }, []);
 
   const goBack = useCallback(() => {
@@ -168,6 +173,26 @@ export default function App() {
   const handleRecordHistory = useCallback((item: WatchHistoryItem) => {
     pushWatchHistory(item).then(setHistory).catch(() => {});
   }, []);
+
+  const handleClearHistory = useCallback(async () => {
+    await clearWatchHistory();
+    setHistory([]);
+    showToast("Watch history cleared");
+  }, [showToast]);
+
+  const handleSearchFromTitle = useCallback(
+    (title: string) => {
+      const cleaned = title
+        .replace(/\s*(?:season\s*\d+|s\d+|part\s*\d+)\s*$/i, "")
+        .trim();
+      setSearchQuery(cleaned || title);
+      setSearchCatFilter("ALL");
+      setWatchOnlyFilter(false);
+      setSearchPage(1);
+      navigateTab("search");
+    },
+    [navigateTab]
+  );
 
   const handleOpenCategory = useCallback(
     (type: "Hindi Dubbed Anime" | "MOVIE" | "Cartoon") => {
@@ -221,10 +246,41 @@ export default function App() {
 
   const liveItems = useMemo(() => {
     if (!catalog) return [];
+    const list = catalog.summaries.filter((s) => {
+      if (!s.watch) return false;
+      if (liveCatFilter !== "ALL" && s.type !== liveCatFilter) return false;
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (liveSortBy === "rating") return (b.score || 0) - (a.score || 0);
+      if (liveSortBy === "latest") return (b.date || "").localeCompare(a.date || "");
+      return b.viewsN - a.viewsN;
+    });
+  }, [catalog, liveCatFilter, liveSortBy]);
+
+  const allLiveHomeItems = useMemo(() => {
+    if (!catalog) return [];
     return catalog.summaries
       .filter((s) => Boolean(s.watch))
-      .sort((a, b) => b.viewsN - a.viewsN);
+      .sort((a, b) => b.viewsN - a.viewsN)
+      .slice(0, 14);
   }, [catalog]);
+
+  const scheduleDays = useMemo(() => {
+    if (!catalog?.collections?.schedule) return [];
+    return Object.entries(catalog.collections.schedule).filter(
+      ([, entries]) => Array.isArray(entries) && entries.length > 0
+    );
+  }, [catalog]);
+
+  const visibleGenres = useMemo(() => {
+    if (!catalog) return [];
+    const top = catalog.meta.genres.slice(0, 22).map((g) => g.name);
+    if (genreFilter !== "ALL" && !top.includes(genreFilter)) {
+      return [genreFilter, ...top];
+    }
+    return top;
+  }, [catalog, genreFilter]);
 
   const categoryItems = useMemo(() => {
     if (!catalog) return [];
@@ -246,7 +302,7 @@ export default function App() {
     const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
     const list = catalog.summaries.filter((s) => {
       if (watchOnlyFilter && !s.watch) return false;
-      if (catFilter !== "ALL" && s.type !== catFilter) return false;
+      if (searchCatFilter !== "ALL" && s.type !== searchCatFilter) return false;
       if (tokens.length === 0) return true;
       const hay = `${s.en} ${s.nt} ${s.genres.join(" ")} ${(s.dubs || []).join(" ")}`.toLowerCase();
       return tokens.every((t) => hay.includes(t));
@@ -261,7 +317,7 @@ export default function App() {
       if (sortBy === "latest") return (b.date || "").localeCompare(a.date || "");
       return b.viewsN - a.viewsN;
     });
-  }, [catalog, searchQuery, watchOnlyFilter, catFilter, sortBy]);
+  }, [catalog, searchQuery, watchOnlyFilter, searchCatFilter, sortBy]);
 
   const watchlistItems = useMemo(() => {
     if (!catalog) return [];
@@ -510,7 +566,7 @@ export default function App() {
                 </button>
               </div>
               <div className="h-rail">
-                {liveItems.slice(0, 14).map((item) => (
+                {allLiveHomeItems.map((item) => (
                   <AnimeCard key={item.id} item={item} onSelect={openDetail} compact />
                 ))}
               </div>
@@ -551,6 +607,40 @@ export default function App() {
                 ))}
               </div>
             </section>
+
+            {/* Release Schedule */}
+            {scheduleDays.length > 0 ? (
+              <section className="home-section">
+                <div className="section-row">
+                  <h2 className="section-heading">Episode Schedule</h2>
+                </div>
+                <div className="chip-scroll">
+                  {scheduleDays.map(([dateKey], idx) => (
+                    <button
+                      key={dateKey}
+                      type="button"
+                      className={`filter-pill${scheduleDayIdx === idx ? " active" : ""}`}
+                      onClick={() => setScheduleDayIdx(idx)}
+                    >
+                      {dateKey}
+                    </button>
+                  ))}
+                </div>
+                <div className="schedule-list">
+                  {(scheduleDays[scheduleDayIdx]?.[1] || []).slice(0, 8).map((entry, i) => (
+                    <button
+                      key={`${entry.title}-${i}`}
+                      type="button"
+                      className="schedule-row"
+                      onClick={() => handleSearchFromTitle(entry.title)}
+                    >
+                      <span className="schedule-title">{entry.title}</span>
+                      <span className="schedule-ep">{entry.episode}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
         ) : null}
 
@@ -560,9 +650,43 @@ export default function App() {
             <div className="tab-hero-head">
               <h1>Live Watch Streams</h1>
               <p>
-                {catalog.meta.watchCount} verified Hindi dubbed streams ·{" "}
+                {liveItems.length} verified Hindi dubbed streams ·{" "}
                 {catalog.meta.totalStreamEpisodes.toLocaleString()} episodes · 360p to 1080p HD
               </p>
+            </div>
+            <div className="chip-scroll">
+              {(
+                [
+                  ["ALL", "All Live"],
+                  ["Hindi Dubbed Anime", "Anime"],
+                  ["MOVIE", "Movies"],
+                  ["Cartoon", "Cartoon"],
+                ] as const
+              ).map(([val, label]) => (
+                <button
+                  key={val}
+                  type="button"
+                  className={`filter-pill${liveCatFilter === val ? " active" : ""}`}
+                  onClick={() => {
+                    setLiveCatFilter(val);
+                    setLivePage(1);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="sort-row">
+              {(["popular", "latest", "rating"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  className={`qual-chip${liveSortBy === s ? " active" : ""}`}
+                  onClick={() => setLiveSortBy(s)}
+                >
+                  {s === "popular" ? "Popular" : s === "latest" ? "Latest" : "Top Rated"}
+                </button>
+              ))}
             </div>
             <div className="cards-grid-3">
               {liveItems.slice(0, livePage * PAGE_SIZE).map((item) => (
@@ -623,17 +747,17 @@ export default function App() {
               >
                 All Genres
               </button>
-              {catalog.meta.genres.slice(0, 22).map((g) => (
+              {visibleGenres.map((gName) => (
                 <button
-                  key={g.name}
+                  key={gName}
                   type="button"
-                  className={`genre-chip${genreFilter === g.name ? " active" : ""}`}
+                  className={`genre-chip${genreFilter === gName ? " active" : ""}`}
                   onClick={() => {
-                    setGenreFilter(g.name);
+                    setGenreFilter(gName);
                     setCatPage(1);
                   }}
                 >
-                  {g.name}
+                  {gName}
                 </button>
               ))}
             </div>
@@ -675,7 +799,10 @@ export default function App() {
               <div className="search-input-wrap">
                 <SearchIcon size={18} className="search-icon-muted" />
                 <input
+                  id="mobile-search-input"
+                  name="searchQuery"
                   type="search"
+                  aria-label="Search anime, movies, cartoons"
                   className="search-input-field"
                   placeholder="Search anime, movies, cartoons, dubs..."
                   value={searchQuery}
@@ -719,9 +846,9 @@ export default function App() {
                   <button
                     key={val}
                     type="button"
-                    className={`filter-pill${catFilter === val ? " active" : ""}`}
+                    className={`filter-pill${searchCatFilter === val ? " active" : ""}`}
                     onClick={() => {
-                      setCatFilter(val);
+                      setSearchCatFilter(val);
                       setSearchPage(1);
                     }}
                   >
@@ -744,7 +871,7 @@ export default function App() {
                   className="mini-btn primary"
                   onClick={() => {
                     setSearchQuery("");
-                    setCatFilter("ALL");
+                    setSearchCatFilter("ALL");
                     setWatchOnlyFilter(false);
                   }}
                 >
@@ -806,6 +933,40 @@ export default function App() {
                 <span>Catalog</span>
               </div>
             </div>
+
+            {history.length > 0 ? (
+              <section className="home-section">
+                <div className="section-row">
+                  <h2 className="section-heading">Recently Watched ({history.length})</h2>
+                  <button
+                    type="button"
+                    className="see-all-btn"
+                    onClick={handleClearHistory}
+                  >
+                    Clear
+                  </button>
+                </div>
+                <div className="h-rail">
+                  {history.slice(0, 10).map((h) => (
+                    <button
+                      key={h.id}
+                      type="button"
+                      className="continue-card"
+                      onClick={() => openWatch(h.id, h.epIndex)}
+                    >
+                      <div className="continue-poster">
+                        <SafePoster src={h.poster} alt={h.title} className="m-poster-img" />
+                        <div className="continue-play-overlay">
+                          <PlaySolidIcon size={20} />
+                        </div>
+                        <span className="continue-ep-pill">{h.epLabel}</span>
+                      </div>
+                      <div className="m-card-title">{h.title}</div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
             <section className="home-section">
               <div className="section-row">

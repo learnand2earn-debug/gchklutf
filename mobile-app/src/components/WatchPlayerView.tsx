@@ -3,6 +3,7 @@ import type { MobileStream, MobileSummary, WatchHistoryItem } from "../types";
 import { loadAnimeStream } from "../lib/catalog";
 import {
   loadPreferredQuality,
+  openExternalUrl,
   savePreferredQuality,
 } from "../lib/nativeBridge";
 import { BackIcon, BookmarkIcon, RefreshIcon } from "./Icons";
@@ -30,11 +31,20 @@ const QUALITIES: { id: QualityId; label: string; sub: string }[] = [
 function applyQuality(rawUrl: string, quality: QualityId): string {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.toLowerCase().includes("vidly.pro")) {
-      return rawUrl;
+    const host = parsed.hostname.toLowerCase();
+    // Apply native YouTube quality hint; keep third-party HLS embed URLs untouched so players never 403/break
+    if (host.includes("youtube.com") || host.includes("youtube-nocookie.com")) {
+      const vqMap: Record<QualityId, string> = {
+        "360p": "medium",
+        "480p": "large",
+        "720p": "hd720",
+        "1080p": "hd1080",
+      };
+      parsed.searchParams.set("vq", vqMap[quality]);
+      parsed.searchParams.set("rel", "0");
+      return parsed.toString();
     }
-    parsed.searchParams.set("quality", quality);
-    return parsed.toString();
+    return rawUrl;
   } catch {
     return rawUrl;
   }
@@ -73,6 +83,9 @@ export function WatchPlayerView({
     loadAnimeStream(animeId).then((res) => {
       if (!alive) return;
       setStream(res);
+      if (res && res.episodes && initialEpIndex >= res.episodes.length) {
+        setEpIndex(0);
+      }
       setLoading(false);
     });
     return () => {
@@ -126,6 +139,7 @@ export function WatchPlayerView({
   };
 
   const iframeSrc = currentServer ? applyQuality(currentServer.url, quality) : "";
+  const isYouTube = /youtube\.com|youtu\.be/i.test(iframeSrc);
 
   return (
     <div className="watch-screen">
@@ -160,8 +174,7 @@ export function WatchPlayerView({
             title={`${summary?.en || "Anime"} ${currentEp?.label || ""}`}
             className="player-iframe"
             allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            allowFullScreen
-            referrerPolicy="no-referrer-when-downgrade"
+            referrerPolicy={isYouTube ? "strict-origin-when-cross-origin" : "no-referrer"}
           />
         )}
       </div>
@@ -205,13 +218,24 @@ export function WatchPlayerView({
         <div className="control-block">
           <div className="control-label-row">
             <span className="control-label">Video Quality</span>
-            <button
-              type="button"
-              className="reload-btn"
-              onClick={() => setReloadNonce((n) => n + 1)}
-            >
-              <RefreshIcon size={14} /> Reload
-            </button>
+            <div className="watch-mini-actions">
+              {iframeSrc ? (
+                <button
+                  type="button"
+                  className="reload-btn"
+                  onClick={() => void openExternalUrl(iframeSrc)}
+                >
+                  Open External
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="reload-btn"
+                onClick={() => setReloadNonce((n) => n + 1)}
+              >
+                <RefreshIcon size={14} /> Reload
+              </button>
+            </div>
           </div>
           <div className="quality-grid">
             {QUALITIES.map((q) => (
@@ -289,7 +313,10 @@ export function WatchPlayerView({
             <span className="control-label">Episodes ({visibleEpisodes.length})</span>
             {episodes.length > 15 ? (
               <input
+                id="ep-mini-search"
+                name="episodeSearch"
                 type="search"
+                aria-label="Filter episodes"
                 className="ep-mini-search"
                 placeholder="Ep #"
                 value={epFilter}
@@ -309,10 +336,17 @@ export function WatchPlayerView({
                   setReloadNonce(0);
                 }}
               >
-                <span className="ep-num">{ep.number}</span>
+                <span className="ep-num">
+                  {episodes.length === 1 && /movie/i.test(ep.label || "")
+                    ? "Movie"
+                    : ep.number}
+                </span>
               </button>
             ))}
           </div>
+          <p className="player-tip">
+            Tip: If a server buffers, tap another Server or switch Quality (360p–1080p) above.
+          </p>
         </div>
       </div>
     </div>

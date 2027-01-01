@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NiniAnimeNox</string>
+    <string name="title_activity_main">NiniAnimeNox</string>
+    <string name="package_name">com.ninianimenox.app</string>
+    <string name="custom_url_scheme">com.ninianimenox.app</string>
+    <!-- Optional: paste your Google Cloud / Firebase Web Client ID here for full OAuth verification -->
+    <string name="google_web_client_id"></string>
+</resources>

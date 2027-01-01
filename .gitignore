@@ -32,3 +32,10 @@ next-env.d.ts
 # hidden backend sync agent runtime logs & lock
 /backend-agent/logs/
 /backend-agent/.sync.lock
+
+# mobile app compiled APKs & private signing keystores
+*.apk
+*.jks
+*.keystore
+/mobile-app/android/keystore/
+/mobile-app/release/

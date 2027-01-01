@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Exact NiniAnimeNox Night-Fox Crimson Prism + Gold Spark scaled cleanly inside 66dp safe zone -->
+    <group
+        android:translateX="22"
+        android:translateY="22">
+        <!-- Left crimson wing -->
+        <path
+            android:fillColor="#E11D48"
+            android:fillAlpha="0.78"
+            android:pathData="M14,19 L24,32 L14,45 Z" />
+        <!-- Central sharp crimson play-blade -->
+        <path
+            android:fillColor="#FF4757"
+            android:pathData="M21,15 L49,32 L21,49 L27.5,32 Z" />
+        <!-- Warm gold spark dot -->
+        <path
+            android:fillColor="#F59E0B"
+            android:pathData="M50,11.5 A4.5,4.5 0 1,1 49.99,11.5 Z" />
+    </group>
+</vector>

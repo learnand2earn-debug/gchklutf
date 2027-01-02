@@ -8,10 +8,14 @@ import type {
 } from "../types";
 import { loadAnimeDetail, loadAnimeStream } from "../lib/catalog";
 import {
+  AUDIO_LANGUAGES,
+  type AudioLangId,
   cancelOfflineDownload,
   formatBytes,
+  loadPreferredLanguage,
   playOfflineDownload,
-  resolveBestDownloadSource,
+  resolveDownloadCandidates,
+  savePreferredLanguage,
   startOfflineDownload,
 } from "../lib/offlineVault";
 import { SafePoster } from "./SafePoster";
@@ -22,6 +26,7 @@ import {
   CheckIcon,
   CloseIcon,
   DownloadIcon,
+  GlobeIcon,
   LockIcon,
   PlaySolidIcon,
   StarIcon,
@@ -65,14 +70,17 @@ export function DetailView({
   const [loading, setLoading] = useState(true);
   const [expandSynopsis, setExpandSynopsis] = useState(false);
   const [selectedQuality, setSelectedQuality] = useState<string>("720p");
-  const [selectedDub, setSelectedDub] = useState<string>("All");
+  const [selectedLang, setSelectedLang] = useState<AudioLangId>("Hindi");
   const [selectedSeason, setSelectedSeason] = useState<string>("All");
   const [epLimit, setEpLimit] = useState(24);
 
   useEffect(() => {
+    loadPreferredLanguage().then(setSelectedLang);
+  }, []);
+
+  useEffect(() => {
     let alive = true;
     setLoading(true);
-    setSelectedDub("All");
     setSelectedSeason("All");
     setEpLimit(24);
     setExpandSynopsis(false);
@@ -91,6 +99,11 @@ export function DetailView({
     };
   }, [animeId]);
 
+  const handleLangSelect = (lang: AudioLangId) => {
+    setSelectedLang(lang);
+    void savePreferredLanguage(lang);
+  };
+
   const title =
     detail?.en || summary?.en || detail?.nt || summary?.nt || "Loading...";
   const poster = detail?.poster || summary?.poster || "";
@@ -100,17 +113,6 @@ export function DetailView({
       : (detail?.type || summary?.type) === "Cartoon"
       ? "Cartoon"
       : "Hindi Dubbed Anime";
-
-  const dubOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const d of detail?.dubs || summary?.dubs || []) {
-      if (d) set.add(d);
-    }
-    for (const p of detail?.downloads || []) {
-      if (p.dub) set.add(p.dub);
-    }
-    return [...set];
-  }, [detail, summary]);
 
   const episodes = stream?.episodes || [];
   const seasons = useMemo(() => {
@@ -138,7 +140,6 @@ export function DetailView({
     const key =
       episodes.length > 1 ? `anime_${animeId}_ep_${epIndex}` : `anime_${animeId}_full`;
 
-    // If already downloaded -> play privately offline!
     if (downloadsByKey.has(key)) {
       const opened = await playOfflineDownload(key);
       if (!opened) {
@@ -147,7 +148,6 @@ export function DetailView({
       return;
     }
 
-    // If currently downloading -> cancel
     const curProg = activeProgress[key];
     if (
       curProg &&
@@ -158,20 +158,24 @@ export function DetailView({
       return;
     }
 
-    const src = resolveBestDownloadSource({
+    const src = resolveDownloadCandidates({
       detail,
       stream,
       epIndex,
       quality: selectedQuality,
-      dub: selectedDub,
+      lang: selectedLang,
     });
 
-    if (!src.directUrl && !src.embedUrl && !src.fallbackUrl) {
-      onToast("Download source not available for this title yet");
+    if (
+      src.directUrls.length === 0 &&
+      src.embedUrls.length === 0 &&
+      src.fallbackUrls.length === 0
+    ) {
+      onToast("Tap Watch Online first, then tap Save Offline inside the player.");
       return;
     }
 
-    onToast(`Downloading ${epLabel} (${selectedQuality}) privately into App...`);
+    onToast(`Finding fastest live server for ${epLabel} (${selectedQuality} · ${selectedLang})...`);
     try {
       const res = await startOfflineDownload({
         key,
@@ -180,10 +184,10 @@ export function DetailView({
         epLabel,
         poster,
         quality: selectedQuality,
-        dub: selectedDub === "All" ? dubOptions[0] || "Official Hindi Dub" : selectedDub,
-        directUrl: src.directUrl,
-        embedUrl: src.embedUrl,
-        fallbackUrl: src.fallbackUrl,
+        dub: selectedLang,
+        directUrls: src.directUrls,
+        embedUrls: src.embedUrls,
+        fallbackUrls: src.fallbackUrls,
       });
       if (res?.cancelled) {
         onToast("Download cancelled");
@@ -192,7 +196,7 @@ export function DetailView({
       }
     } catch (e) {
       onToast(
-        e instanceof Error ? e.message : "Could not start download. Try again."
+        e instanceof Error ? e.message : "Could not start download. Try Play Live then Save Offline."
       );
     }
   };
@@ -280,18 +284,16 @@ export function DetailView({
       </div>
 
       <div className="detail-body">
-        {/* Netflix-Style Primary Action Buttons: Play + 1-Click Private Download + Save */}
+        {/* Universal Watch Online Button + 404-Proof Netflix 1-Click Private Download + Watchlist */}
         <div className="detail-cta-row">
-          {detail?.watch || summary?.watch ? (
-            <button
-              type="button"
-              className="btn-watch-live"
-              onClick={() => onOpenWatch(animeId, 0)}
-            >
-              <PlaySolidIcon size={18} />
-              <span>Play Live (HD)</span>
-            </button>
-          ) : null}
+          <button
+            type="button"
+            className="btn-watch-live"
+            onClick={() => onOpenWatch(animeId, 0)}
+          >
+            <PlaySolidIcon size={18} />
+            <span>Watch Online ({selectedLang} · HD)</span>
+          </button>
 
           <button
             type="button"
@@ -319,8 +321,8 @@ export function DetailView({
                 <CloseIcon size={16} />
                 <span>
                   {primaryProg.status === "preparing"
-                    ? "Preparing Private Download..."
-                    : `Downloading ${primaryProg.percent}% (${primaryProg.downloadedMb} MB) · Tap to Cancel`}
+                    ? "Connecting to Live Server..."
+                    : `Downloading ${primaryProg.percent}% (${primaryProg.downloadedMb} MB) · Cancel`}
                 </span>
               </>
             ) : (
@@ -345,13 +347,33 @@ export function DetailView({
           </button>
         </div>
 
-        {/* Clean Quality & Audio Picker + Private App Vault Notice */}
+        {/* All-Language Audio Selector + Quality Picker + Private App Vault Notice */}
         <div className="vault-controls-card">
           <div className="vault-privacy-line">
             <LockIcon size={14} />
             <span>
               Downloads save privately inside NiniAnimeNox only — never in Phone Gallery
             </span>
+          </div>
+
+          <div className="vault-picker-col">
+            <span className="vault-picker-head">
+              <GlobeIcon size={13} /> Audio Language ({selectedLang})
+            </span>
+            <div className="chip-scroll tight">
+              {AUDIO_LANGUAGES.map((lang) => (
+                <button
+                  key={lang.id}
+                  type="button"
+                  className={`filter-pill sm${
+                    selectedLang === lang.id ? " active" : ""
+                  }`}
+                  onClick={() => handleLangSelect(lang.id)}
+                >
+                  {lang.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="vault-picker-row">
@@ -369,33 +391,6 @@ export function DetailView({
               ))}
             </div>
           </div>
-
-          {dubOptions.length > 1 ? (
-            <div className="vault-picker-row">
-              <span className="vault-picker-lbl">Audio:</span>
-              <div className="chip-scroll tight">
-                <button
-                  type="button"
-                  className={`filter-pill sm${selectedDub === "All" ? " active" : ""}`}
-                  onClick={() => setSelectedDub("All")}
-                >
-                  Auto Best Dub
-                </button>
-                {dubOptions.map((dubName) => (
-                  <button
-                    key={dubName}
-                    type="button"
-                    className={`filter-pill sm${
-                      selectedDub === dubName ? " active" : ""
-                    }`}
-                    onClick={() => setSelectedDub(dubName)}
-                  >
-                    {dubName}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
         </div>
 
         {(detail?.genres || summary?.genres || []).length > 0 ? (
@@ -512,7 +507,7 @@ export function DetailView({
                               {ep.season ? `${ep.season} · ` : ""}
                               {saved
                                 ? `Saved offline (${formatBytes(saved.sizeBytes)})`
-                                : `${selectedQuality} HD · Tap to Watch`}
+                                : `${selectedLang} · ${selectedQuality} HD`}
                             </span>
                           </div>
                         </button>
@@ -586,12 +581,10 @@ export function DetailView({
                       <strong>{detail.rating}</strong>
                     </div>
                   ) : null}
-                  {dubOptions.length > 0 ? (
-                    <div className="info-cell info-cell-wide">
-                      <span>Audio / Dubs</span>
-                      <strong>{dubOptions.join(" · ")}</strong>
-                    </div>
-                  ) : null}
+                  <div className="info-cell info-cell-wide">
+                    <span>Available Languages</span>
+                    <strong>Hindi · Urdu · English · Japanese · Tamil · Telugu</strong>
+                  </div>
                 </div>
               </section>
             ) : null}

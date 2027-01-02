@@ -1805,3 +1805,316 @@ button {
   align-items: center;
   justify-content: center;
 }
+
+
+/* =========================================================
+   CINEMA ANIMATED POSTER-WALL LOGIN PANEL (Zero AI Slop)
+   ========================================================= */
+.cinema-auth-gate {
+  position: relative;
+  min-height: 100vh;
+  width: 100%;
+  overflow: hidden;
+  background: #08090d;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: calc(20px + var(--safe-top)) 16px calc(22px + var(--safe-bottom));
+}
+
+.cinema-wall {
+  position: fixed;
+  inset: -8% -6% -8% -6%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  transform: rotate(-7deg) scale(1.08);
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.cinema-wall-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  will-change: transform;
+}
+
+.cinema-wall-col.scroll-up {
+  animation: posterScrollUp 32s linear infinite;
+}
+
+.cinema-wall-col.scroll-down {
+  animation: posterScrollDown 36s linear infinite;
+}
+
+.cinema-wall-tile {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #141824;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.cinema-wall-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@keyframes posterScrollUp {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes posterScrollDown {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cinema-vignette {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 9, 13, 0.42) 0%,
+    rgba(10, 12, 18, 0.78) 38%,
+    rgba(11, 13, 19, 0.97) 66%,
+    #0d0f14 100%
+  );
+  pointer-events: none;
+}
+
+.cinema-auth-content {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: cinemaRevealUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cinemaRevealUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cinema-brand-anim {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cinema-emblem-ring {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  padding: 4px;
+  background: linear-gradient(145deg, #ff4757, #1b2030 62%, #f59e0b);
+  box-shadow: 0 14px 36px rgba(225, 29, 72, 0.42);
+  animation: emblemFloat 3.6s ease-in-out infinite;
+}
+
+.cinema-emblem-icon {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px;
+  display: block;
+}
+
+@keyframes emblemFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.cinema-wordmark {
+  height: 36px;
+  width: auto;
+}
+
+.cinema-headline {
+  margin: 0 0 8px;
+  font-family: "Montserrat", sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.cinema-sub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  line-height: 1.48;
+  color: #b4bfd4;
+}
+
+.cinema-feature-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: rgba(21, 25, 35, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  backdrop-filter: blur(10px);
+  animation: slideSwap 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slideSwap {
+  0% {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.cinema-feature-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(255, 71, 87, 0.16);
+  color: var(--crimson);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cinema-feature-copy strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 2px;
+}
+
+.cinema-feature-copy span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #a4b0c7;
+}
+
+.cinema-slide-dots {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.cinema-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  transition: width 0.25s ease, background 0.25s ease;
+}
+
+.cinema-dot.active {
+  width: 24px;
+  background: var(--crimson);
+}
+
+.cinema-login-panel {
+  width: 100%;
+  background: rgba(18, 22, 31, 0.94);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.cinema-btn-anim {
+  transition: transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.cinema-btn-anim:active {
+  transform: scale(0.97);
+}
+
+/* =========================================================
+   TRUE IMMERSIVE LANDSCAPE FULLSCREEN PLAYER
+   ========================================================= */
+.player-shell.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  background: #000;
+}
+
+.fs-exit-fab {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 10000;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(13, 15, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  backdrop-filter: blur(8px);
+}
+
+.mini-btn.fs-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255, 71, 87, 0.16);
+  border-color: rgba(255, 71, 87, 0.45);
+  color: #fda4af;
+}
+
+.vault-picker-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-picker-head {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -418,7 +418,13 @@ export default function App() {
   }
 
   if (!user) {
-    return <AuthGate meta={catalog.meta} onSignedIn={setUser} />;
+    return (
+      <AuthGate
+        meta={catalog.meta}
+        posters={catalog.summaries.slice(0, 36)}
+        onSignedIn={setUser}
+      />
+    );
   }
 
   if (currentRoute.kind === "detail") {
@@ -539,15 +545,13 @@ export default function App() {
                   <h1 className="hero-title">{hero.en || hero.nt}</h1>
                   <div className="hero-genres">{hero.genres.slice(0, 3).join(" · ")}</div>
                   <div className="hero-actions">
-                    {hero.watch ? (
-                      <button
-                        type="button"
-                        className="btn-hero-play"
-                        onClick={() => openWatch(hero.id, 0)}
-                      >
-                        <PlaySolidIcon size={16} /> Watch Live
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      className="btn-hero-play"
+                      onClick={() => openWatch(hero.id, 0)}
+                    >
+                      <PlaySolidIcon size={16} /> Watch Live
+                    </button>
                     <button
                       type="button"
                       className="btn-hero-detail"

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import type { AuthUser, CatalogMeta } from "../types";
+import React, { useEffect, useMemo, useState } from "react";
+import type { AuthUser, CatalogMeta, MobileSummary } from "../types";
 import {
   isNativeAndroid,
   saveAuthUser,
@@ -8,24 +8,76 @@ import {
 import {
   BookmarkIcon,
   DownloadIcon,
+  FullscreenIcon,
+  GlobeIcon,
   GoogleGIcon,
-  LockIcon,
-  PlaySolidIcon,
 } from "./Icons";
 
 interface AuthGateProps {
   meta?: CatalogMeta;
+  posters?: MobileSummary[];
   onSignedIn: (user: AuthUser) => void;
 }
 
 const GMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@(gmail\.com|googlemail\.com)$/i;
 
-export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
+const FEATURE_SLIDES = [
+  {
+    id: "download",
+    icon: "download",
+    title: "1-Click Private In-App Downloads",
+    desc: "Save movies & episodes offline inside NiniAnimeNox only — never in phone Gallery.",
+  },
+  {
+    id: "lang",
+    icon: "globe",
+    title: "All Languages: Hindi, Urdu, English & More",
+    desc: "Switch audio tracks cleanly between Hindi, Urdu, English, Japanese, Tamil & Telugu.",
+  },
+  {
+    id: "fullscreen",
+    icon: "fullscreen",
+    title: "True Fullscreen HD Cinema Player",
+    desc: "Watch all 3,262+ Anime, Movies & Cartoons online in smooth landscape fullscreen.",
+  },
+  {
+    id: "save",
+    icon: "save",
+    title: "Save Watchlist & Continue Watching",
+    desc: "Bookmark favorites and resume any episode right where you left off.",
+  },
+] as const;
+
+export function AuthGate({ meta, posters = [], onSignedIn }: AuthGateProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showManualSheet, setShowManualSheet] = useState(false);
   const [emailInput, setEmailInput] = useState("");
   const [nameInput, setNameInput] = useState("");
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  // Auto-advance animated feature ticker smoothly
+  useEffect(() => {
+    const t = setInterval(() => {
+      setSlideIdx((i) => (i + 1) % FEATURE_SLIDES.length);
+    }, 3400);
+    return () => clearInterval(t);
+  }, []);
+
+  // Build 3 real anime poster columns for the animated cinema poster wall!
+  const wallCols = useMemo(() => {
+    const valid = posters.filter((p) => p.poster && !p.poster.endsWith("fallback.webp"));
+    const pick = valid.slice(0, 18);
+    if (pick.length < 6) return [[], [], []];
+    const c1 = pick.slice(0, 6);
+    const c2 = pick.slice(6, 12);
+    const c3 = pick.slice(12, 18);
+    return [
+      [...c1, ...c1],
+      [...c2, ...c2],
+      [...c3, ...c3],
+    ];
+  }, [posters]);
 
   const handleGoogleContinue = async () => {
     setError("");
@@ -83,141 +135,149 @@ export function AuthGate({ meta, onSignedIn }: AuthGateProps) {
     }
   };
 
+  const activeSlide = FEATURE_SLIDES[slideIdx];
+
   return (
-    <div className="auth-gate">
-      <div className="auth-bg-glow" aria-hidden="true" />
-      <div className="auth-card">
-        <div className="auth-brand">
+    <div className="cinema-auth-gate">
+      {/* Real Anime Cinema Animated Poster Wall (3 counter-scrolling GPU columns) */}
+      <div className="cinema-wall" aria-hidden="true">
+        {wallCols.map((col, colIdx) => (
+          <div
+            key={colIdx}
+            className={`cinema-wall-col ${colIdx === 1 ? "scroll-down" : "scroll-up"}`}
+          >
+            {col.map((item, i) => (
+              <div key={`${item.id}-${i}`} className="cinema-wall-tile">
+                <img
+                  src={item.poster}
+                  alt=""
+                  loading="eager"
+                  decoding="async"
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+
+      {/* Deep Obsidian Film Vignette */}
+      <div className="cinema-vignette" aria-hidden="true" />
+
+      {/* Animated Foreground Sheet */}
+      <div className="cinema-auth-content">
+        <div className="cinema-brand-anim">
+          <div className="cinema-emblem-ring">
+            <img
+              src="./assets/img/favicon.svg"
+              alt="NiniAnimeNox Emblem"
+              className="cinema-emblem-icon"
+            />
+          </div>
           <img
             src="./assets/img/logo.svg"
             alt="NiniAnimeNox"
-            className="auth-logo"
+            className="cinema-wordmark"
           />
-          <span className="auth-pill">OFFICIAL ANDROID APP</span>
         </div>
 
-        <h1 className="auth-title">Hindi Dubbed Anime, Movies &amp; Cartoons</h1>
-        <p className="auth-subtitle">
-          Sign in with your Google Gmail account to unlock{" "}
-          <strong>{(meta?.totalTitles || 3262).toLocaleString()}+</strong>{" "}
-          titles with Netflix-style private offline downloads and HD live streaming.
+        <h1 className="cinema-headline">
+          Watch &amp; Download Anime in Every Language
+        </h1>
+        <p className="cinema-sub">
+          {(meta?.totalTitles || 3262).toLocaleString()}+ Hindi Dubbed Anime, Movies &amp; Cartoons — ready to stream fullscreen or save privately offline.
         </p>
 
-        {/* Member Features Unlocked After Gmail Sign-In */}
-        <div className="auth-features-grid">
-          <div className="auth-feat">
-            <span className="auth-feat-ico crimson">
-              <DownloadIcon size={16} />
-            </span>
-            <div>
-              <strong>1-Click App Downloads</strong>
-              <span>Saved privately inside app only — never in Gallery</span>
-            </div>
+        {/* Animated Interactive Feature Showcase Strip */}
+        <div className="cinema-feature-stage" key={activeSlide.id}>
+          <div className="cinema-feature-icon">
+            {activeSlide.icon === "download" ? (
+              <DownloadIcon size={20} />
+            ) : activeSlide.icon === "globe" ? (
+              <GlobeIcon size={20} />
+            ) : activeSlide.icon === "fullscreen" ? (
+              <FullscreenIcon size={20} />
+            ) : (
+              <BookmarkIcon size={20} filled />
+            )}
           </div>
-          <div className="auth-feat">
-            <span className="auth-feat-ico gold">
-              <BookmarkIcon size={16} filled />
-            </span>
-            <div>
-              <strong>Save &amp; Watchlist</strong>
-              <span>Bookmark favorites &amp; resume episodes anytime</span>
-            </div>
-          </div>
-          <div className="auth-feat">
-            <span className="auth-feat-ico blue">
-              <PlaySolidIcon size={15} />
-            </span>
-            <div>
-              <strong>HD Live Watch</strong>
-              <span>360p, 480p, 720p &amp; 1080p ad-blocked player</span>
-            </div>
-          </div>
-          <div className="auth-feat">
-            <span className="auth-feat-ico green">
-              <LockIcon size={15} />
-            </span>
-            <div>
-              <strong>Private Offline Vault</strong>
-              <span>Watch saved episodes offline without internet</span>
-            </div>
+          <div className="cinema-feature-copy">
+            <strong>{activeSlide.title}</strong>
+            <span>{activeSlide.desc}</span>
           </div>
         </div>
 
-        <div className="auth-stats">
-          <div className="auth-stat">
-            <strong>{(meta?.totalTitles || 3262).toLocaleString()}</strong>
-            <span>Titles</span>
-          </div>
-          <div className="auth-stat">
-            <strong>{meta?.watchCount || 263}</strong>
-            <span>Live Watch</span>
-          </div>
-          <div className="auth-stat">
-            <strong>360p–1080p</strong>
-            <span>HD Quality</span>
-          </div>
+        <div className="cinema-slide-dots">
+          {FEATURE_SLIDES.map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`cinema-dot${idx === slideIdx ? " active" : ""}`}
+              onClick={() => setSlideIdx(idx)}
+              aria-label={s.title}
+            />
+          ))}
         </div>
 
-        <button
-          type="button"
-          className="btn-google"
-          onClick={handleGoogleContinue}
-          disabled={busy}
-        >
-          <GoogleGIcon size={22} />
-          <span>{busy ? "Connecting to Google..." : "Continue with Google (Gmail)"}</span>
-        </button>
-
-        {!showManualSheet ? (
+        {/* Crisp Animated Action Sheet */}
+        <div className="cinema-login-panel">
           <button
             type="button"
-            className="auth-alt-link"
-            onClick={() => setShowManualSheet(true)}
+            className="btn-google cinema-btn-anim"
+            onClick={handleGoogleContinue}
+            disabled={busy}
           >
-            Sign in with Gmail email manually
+            <GoogleGIcon size={22} />
+            <span>
+              {busy ? "Connecting to Google..." : "Continue with Google (Gmail)"}
+            </span>
           </button>
-        ) : (
-          <form className="auth-manual-form" onSubmit={handleManualGmailSubmit}>
-            <label className="auth-label" htmlFor="gmail-input">
-              Google Gmail Address
-            </label>
-            <input
-              id="gmail-input"
-              name="gmail"
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              required
-              placeholder="yourname@gmail.com"
-              className="auth-input"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-            />
-            <label className="auth-label" htmlFor="name-input">
-              Display Name (optional)
-            </label>
-            <input
-              id="name-input"
-              name="displayName"
-              type="text"
-              autoComplete="name"
-              placeholder="Your name"
-              className="auth-input"
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-            />
-            <button type="submit" className="btn-primary-full" disabled={busy}>
-              {busy ? "Signing in..." : "Verify Gmail & Open App"}
+
+          {!showManualSheet ? (
+            <button
+              type="button"
+              className="auth-alt-link"
+              onClick={() => setShowManualSheet(true)}
+            >
+              Sign in with Gmail address manually
             </button>
-          </form>
-        )}
+          ) : (
+            <form className="auth-manual-form" onSubmit={handleManualGmailSubmit}>
+              <label className="auth-label" htmlFor="gmail-input">
+                Google Gmail Address
+              </label>
+              <input
+                id="gmail-input"
+                name="gmail"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                placeholder="yourname@gmail.com"
+                className="auth-input"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+              />
+              <label className="auth-label" htmlFor="name-input">
+                Display Name (optional)
+              </label>
+              <input
+                id="name-input"
+                name="displayName"
+                type="text"
+                autoComplete="name"
+                placeholder="Your name"
+                className="auth-input"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+              />
+              <button type="submit" className="btn-primary-full" disabled={busy}>
+                {busy ? "Signing in..." : "Verify Gmail & Enter App"}
+              </button>
+            </form>
+          )}
 
-        {error ? <p className="auth-error">{error}</p> : null}
-
-        <p className="auth-footnote">
-          Your Gmail profile keeps your Saved Watchlist, Continue Watching, and
-          Private In-App Downloads securely organized.
-        </p>
+          {error ? <p className="auth-error">{error}</p> : null}
+        </div>
       </div>
     </div>
   );

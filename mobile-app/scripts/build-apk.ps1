@@ -40,8 +40,10 @@ $releaseDir = Join-Path $mobileDir "release"
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 $outApk1 = Join-Path $releaseDir "NiniAnimeNox-v1.0.0-release.apk"
 $outApk2 = Join-Path $rootDir "NiniAnimeNox-v1.0.0-release.apk"
+$outApk3 = Join-Path $rootDir "NiniAnimeNox.apk"
 Copy-Item -Force $builtApk $outApk1
 Copy-Item -Force $builtApk $outApk2
+Copy-Item -Force $builtApk $outApk3
 
 Write-Host "4/4 Verifying APK signature & manifest metadata..."
 & "$sdkRoot\build-tools\35.0.0\apksigner.bat" verify --verbose $outApk2

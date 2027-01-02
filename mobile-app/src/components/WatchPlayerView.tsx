@@ -5,17 +5,24 @@ import type {
   MobileStream,
   MobileSummary,
   OfflineVaultItem,
+  StreamServer,
   WatchHistoryItem,
 } from "../types";
 import { loadAnimeDetail, loadAnimeStream } from "../lib/catalog";
+import { resolveRuntimeStream } from "../lib/runtimeStreamResolver";
 import {
   loadPreferredQuality,
   openExternalUrl,
   savePreferredQuality,
 } from "../lib/nativeBridge";
 import {
+  AUDIO_LANGUAGES,
+  type AudioLangId,
+  loadPreferredLanguage,
   playOfflineDownload,
-  resolveBestDownloadSource,
+  resolveDownloadCandidates,
+  savePreferredLanguage,
+  setNativeFullscreen,
   startOfflineDownload,
 } from "../lib/offlineVault";
 import {
@@ -23,6 +30,9 @@ import {
   BookmarkIcon,
   CheckIcon,
   DownloadIcon,
+  ExitFullscreenIcon,
+  FullscreenIcon,
+  GlobeIcon,
   RefreshIcon,
 } from "./Icons";
 
@@ -50,7 +60,7 @@ const QUALITIES: { id: QualityId; label: string; sub: string }[] = [
   { id: "1080p", label: "1080p", sub: "Full HD" },
 ];
 
-function applyQuality(rawUrl: string, quality: QualityId): string {
+function applyPlayerPrefs(rawUrl: string, quality: QualityId): string {
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.toLowerCase();
@@ -69,6 +79,29 @@ function applyQuality(rawUrl: string, quality: QualityId): string {
   } catch {
     return rawUrl;
   }
+}
+
+function pickBestServerIndexForLang(
+  servers: StreamServer[],
+  lang: AudioLangId
+): number {
+  if (!servers.length) return 0;
+  // For Hindi / Urdu / Tamil / Telugu / Multi-Audio, prefer NoxPlay (PlayDrive multi-audio Hindi) if present, else Vidly HD!
+  const wantsIndianLang =
+    lang === "Hindi" ||
+    lang === "Urdu" ||
+    lang === "Tamil" ||
+    lang === "Telugu" ||
+    lang === "Multi-Audio";
+  if (wantsIndianLang) {
+    const noxIdx = servers.findIndex((s) => /playdrive\.sbs/i.test(s.url));
+    if (noxIdx !== -1) return noxIdx;
+  }
+  const vidlyIdx = servers.findIndex((s) => /vidly\.pro/i.test(s.url));
+  if (vidlyIdx !== -1) return vidlyIdx;
+  const vfIdx = servers.findIndex((s) => /vidfast\.pro/i.test(s.url));
+  if (vfIdx !== -1) return vfIdx;
+  return 0;
 }
 
 export function WatchPlayerView({
@@ -91,36 +124,63 @@ export function WatchPlayerView({
   const [epIndex, setEpIndex] = useState(initialEpIndex);
   const [serverIndex, setServerIndex] = useState(0);
   const [quality, setQuality] = useState<QualityId>("720p");
+  const [audioLang, setAudioLang] = useState<AudioLangId>("Hindi");
   const [selectedSeason, setSelectedSeason] = useState("All");
   const [epFilter, setEpFilter] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   useEffect(() => {
-    loadPreferredQuality().then(setQuality);
+    Promise.all([loadPreferredQuality(), loadPreferredLanguage()]).then(
+      ([q, l]) => {
+        setQuality(q);
+        setAudioLang(l);
+      }
+    );
+  }, []);
+
+  // Listen for Android hardware back button exiting native fullscreen
+  useEffect(() => {
+    const onExitFs = () => setIsFullscreen(false);
+    window.addEventListener("ninianimenox:exit-fullscreen", onExitFs);
+    return () => {
+      window.removeEventListener("ninianimenox:exit-fullscreen", onExitFs);
+      void setNativeFullscreen(false);
+    };
   }, []);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
     setEpIndex(initialEpIndex);
-    setServerIndex(0);
     setSelectedSeason("All");
     setEpFilter("");
+
     Promise.all([loadAnimeStream(animeId), loadAnimeDetail(animeId)]).then(
-      ([res, det]) => {
-        if (!alive) return;
-        setStream(res);
-        setDetail(det);
-        if (res && res.episodes && initialEpIndex >= res.episodes.length) {
-          setEpIndex(0);
+      async ([res, det]) => {
+        let finalStream = res;
+        // Universal Watch Online: if not pre-mapped in static shard, resolve live on demand!
+        if ((!finalStream || !finalStream.episodes?.length) && summary) {
+          finalStream = await resolveRuntimeStream(summary);
         }
+        if (!alive) return;
+        setStream(finalStream);
+        setDetail(det);
+        const safeEpIdx =
+          finalStream && finalStream.episodes && initialEpIndex < finalStream.episodes.length
+            ? initialEpIndex
+            : 0;
+        setEpIndex(safeEpIdx);
+        const prefLang = await loadPreferredLanguage();
+        const firstSrvs = finalStream?.episodes?.[safeEpIdx]?.servers || [];
+        setServerIndex(pickBestServerIndexForLang(firstSrvs, prefLang));
         setLoading(false);
       }
     );
     return () => {
       alive = false;
     };
-  }, [animeId, initialEpIndex]);
+  }, [animeId, initialEpIndex, summary]);
 
   const episodes = stream?.episodes || [];
   const currentEp = episodes[epIndex] || episodes[0];
@@ -168,7 +228,22 @@ export function WatchPlayerView({
     void savePreferredQuality(q);
   };
 
-  const iframeSrc = currentServer ? applyQuality(currentServer.url, quality) : "";
+  const handleLanguageChange = (lang: AudioLangId) => {
+    setAudioLang(lang);
+    void savePreferredLanguage(lang);
+    const bestIdx = pickBestServerIndexForLang(servers, lang);
+    setServerIndex(bestIdx);
+    setReloadNonce((n) => n + 1);
+    onToast(`Audio set to ${lang} — switch track in player Audio menu if needed`);
+  };
+
+  const toggleFullscreen = async () => {
+    const next = !isFullscreen;
+    setIsFullscreen(next);
+    await setNativeFullscreen(next);
+  };
+
+  const iframeSrc = currentServer ? applyPlayerPrefs(currentServer.url, quality) : "";
   const isYouTube = /youtube\.com|youtu\.be/i.test(iframeSrc);
 
   const epKey =
@@ -186,14 +261,18 @@ export function WatchPlayerView({
       return;
     }
     const epLabel = currentEp?.label || `Episode ${currentEp?.number || 1}`;
-    const src = resolveBestDownloadSource({
+    const src = resolveDownloadCandidates({
       detail,
       stream,
       epIndex,
       quality,
-      dub: "All",
+      lang: audioLang,
     });
-    onToast(`Saving ${epLabel} (${quality}) privately inside App...`);
+    const embedList = currentServer?.url
+      ? [currentServer.url, ...src.embedUrls.filter((u) => u !== currentServer.url)]
+      : src.embedUrls;
+
+    onToast(`Saving ${epLabel} (${audioLang} · ${quality}) privately in App...`);
     try {
       await startOfflineDownload({
         key: epKey,
@@ -202,10 +281,10 @@ export function WatchPlayerView({
         epLabel,
         poster: summary?.poster || "",
         quality,
-        dub: detail?.dubs?.[0] || "Official Hindi Dub",
-        directUrl: src.directUrl,
-        embedUrl: currentServer?.url || src.embedUrl,
-        fallbackUrl: src.fallbackUrl,
+        dub: audioLang,
+        directUrls: src.directUrls,
+        embedUrls: embedList,
+        fallbackUrls: src.fallbackUrls,
         useCaptured: true,
       });
       setTimeout(onRefreshVault, 1000);
@@ -216,248 +295,314 @@ export function WatchPlayerView({
 
   return (
     <div className="watch-screen">
-      <div className="detail-topbar">
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onBack}
-          aria-label="Go back"
-        >
-          <BackIcon />
-        </button>
-        <span className="detail-topbar-title">
-          {summary?.en || stream?.title || "Live Watch"}
-        </span>
-        <button
-          type="button"
-          className={`icon-btn${inWatchlist ? " active-gold" : ""}`}
-          onClick={() => onToggleWatchlist(animeId)}
-          aria-label="Watchlist"
-        >
-          <BookmarkIcon filled={inWatchlist} />
-        </button>
-      </div>
+      {!isFullscreen ? (
+        <div className="detail-topbar">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={onBack}
+            aria-label="Go back"
+          >
+            <BackIcon />
+          </button>
+          <span className="detail-topbar-title">
+            {summary?.en || stream?.title || "Live Watch"}
+          </span>
+          <button
+            type="button"
+            className={`icon-btn${inWatchlist ? " active-gold" : ""}`}
+            onClick={() => onToggleWatchlist(animeId)}
+            aria-label="Watchlist"
+          >
+            <BookmarkIcon filled={inWatchlist} />
+          </button>
+        </div>
+      ) : null}
 
-      <div className="player-shell">
+      <div className={`player-shell${isFullscreen ? " is-fullscreen" : ""}`}>
         {loading ? (
-          <div className="player-placeholder">Loading stream player...</div>
+          <div className="player-placeholder">
+            Finding best live {audioLang} stream...
+          </div>
         ) : !iframeSrc ? (
           <div className="player-placeholder">
-            Stream unavailable. Tap Back to use 1-click Download.
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
+              <span>Live stream server unavailable for this obscure title.</span>
+              <button
+                type="button"
+                className="mini-btn primary"
+                onClick={() => void handleSaveCurrentEpisode()}
+              >
+                Download Privately Inside App
+              </button>
+            </div>
           </div>
         ) : (
-          <iframe
-            key={`${animeId}-${epIndex}-${serverIndex}-${quality}-${reloadNonce}`}
-            src={iframeSrc}
-            title={`${summary?.en || "Anime"} ${currentEp?.label || ""}`}
-            className="player-iframe"
-            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-            referrerPolicy={isYouTube ? "strict-origin-when-cross-origin" : "origin"}
-          />
+          <>
+            <iframe
+              key={`${animeId}-${epIndex}-${serverIndex}-${quality}-${reloadNonce}`}
+              src={iframeSrc}
+              title={`${summary?.en || "Anime"} ${currentEp?.label || ""}`}
+              className="player-iframe"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+              referrerPolicy={isYouTube ? "strict-origin-when-cross-origin" : "origin"}
+            />
+            {isFullscreen ? (
+              <button
+                type="button"
+                className="fs-exit-fab"
+                onClick={() => void toggleFullscreen()}
+                aria-label="Exit Fullscreen"
+              >
+                <ExitFullscreenIcon size={16} />
+                <span>Exit Fullscreen</span>
+              </button>
+            ) : null}
+          </>
         )}
       </div>
 
-      <div className="watch-controls-wrap">
-        <div className="watch-ep-bar">
-          <div>
-            <div className="watch-now-playing">
-              {currentEp
-                ? currentEp.label || `Episode ${currentEp.number}`
-                : "Select Episode"}
+      {!isFullscreen ? (
+        <div className="watch-controls-wrap">
+          <div className="watch-ep-bar">
+            <div>
+              <div className="watch-now-playing">
+                {currentEp
+                  ? currentEp.label || `Episode ${currentEp.number}`
+                  : "Watch Online"}
+              </div>
+              <div className="watch-now-sub">
+                {audioLang} · {quality} · {currentServer?.name || "HD Server"}
+              </div>
             </div>
-            <div className="watch-now-sub">
-              {summary?.en || stream?.title} · {quality}
+            <div className="watch-nav-btns">
+              <button
+                type="button"
+                className="mini-btn fs-btn"
+                onClick={() => void toggleFullscreen()}
+              >
+                <FullscreenIcon size={14} /> Fullscreen
+              </button>
+              <button
+                type="button"
+                className="mini-btn"
+                disabled={epIndex <= 0}
+                onClick={() => {
+                  const nextIdx = Math.max(0, epIndex - 1);
+                  setEpIndex(nextIdx);
+                  setServerIndex(
+                    pickBestServerIndexForLang(episodes[nextIdx]?.servers || [], audioLang)
+                  );
+                }}
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                className="mini-btn primary"
+                disabled={epIndex >= episodes.length - 1}
+                onClick={() => {
+                  const nextIdx = Math.min(episodes.length - 1, epIndex + 1);
+                  setEpIndex(nextIdx);
+                  setServerIndex(
+                    pickBestServerIndexForLang(episodes[nextIdx]?.servers || [], audioLang)
+                  );
+                }}
+              >
+                Next
+              </button>
             </div>
           </div>
-          <div className="watch-nav-btns">
-            <button
-              type="button"
-              className="mini-btn"
-              disabled={epIndex <= 0}
-              onClick={() => {
-                setEpIndex((i) => Math.max(0, i - 1));
-                setServerIndex(0);
-              }}
-            >
-              Prev
-            </button>
-            <button
-              type="button"
-              className="mini-btn primary"
-              disabled={epIndex >= episodes.length - 1}
-              onClick={() => {
-                setEpIndex((i) => Math.min(episodes.length - 1, i + 1));
-                setServerIndex(0);
-              }}
-            >
-              Next
-            </button>
-          </div>
-        </div>
 
-        {/* 1-Click Private In-App Download Button right below Player */}
-        <button
-          type="button"
-          className={`btn-netflix-dl compact${epSaved ? " saved" : ""}`}
-          onClick={() => void handleSaveCurrentEpisode()}
-        >
-          {epSaved ? (
-            <>
-              <CheckIcon size={17} />
-              <span>Saved Privately in App · Play Offline</span>
-            </>
-          ) : isDownloading ? (
-            <span>
-              {epProg.status === "preparing"
-                ? "Capturing Stream..."
-                : `Saving Offline ${epProg.percent}% (${epProg.downloadedMb} MB)`}
-            </span>
-          ) : (
-            <>
-              <DownloadIcon size={17} />
-              <span>Save Episode Offline ({quality} · In-App Only)</span>
-            </>
-          )}
-        </button>
-
-        {servers.length > 0 ? (
+          {/* All-Language Audio Selector */}
           <div className="control-block">
             <div className="control-label-row">
-              <span className="control-label">Streaming Servers</span>
-              <div className="watch-mini-actions">
-                {iframeSrc ? (
+              <span className="control-label">
+                <GlobeIcon size={13} /> Audio Language ({audioLang})
+              </span>
+            </div>
+            <div className="chip-scroll tight">
+              {AUDIO_LANGUAGES.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className={`filter-pill sm${audioLang === l.id ? " active" : ""}`}
+                  onClick={() => handleLanguageChange(l.id)}
+                >
+                  {l.label} ({l.native})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 1-Click Private In-App Download Button */}
+          <button
+            type="button"
+            className={`btn-netflix-dl compact${epSaved ? " saved" : ""}`}
+            onClick={() => void handleSaveCurrentEpisode()}
+          >
+            {epSaved ? (
+              <>
+                <CheckIcon size={17} />
+                <span>Saved Privately in App · Play Offline</span>
+              </>
+            ) : isDownloading ? (
+              <span>
+                {epProg.status === "preparing"
+                  ? "Connecting to Live Stream..."
+                  : `Saving Offline ${epProg.percent}% (${epProg.downloadedMb} MB)`}
+              </span>
+            ) : (
+              <>
+                <DownloadIcon size={17} />
+                <span>Save Episode Offline ({audioLang} · {quality})</span>
+              </>
+            )}
+          </button>
+
+          {servers.length > 0 ? (
+            <div className="control-block">
+              <div className="control-label-row">
+                <span className="control-label">Streaming Servers</span>
+                <div className="watch-mini-actions">
+                  {iframeSrc ? (
+                    <button
+                      type="button"
+                      className="reload-btn"
+                      onClick={() => void openExternalUrl(iframeSrc)}
+                    >
+                      External
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="reload-btn"
-                    onClick={() => void openExternalUrl(iframeSrc)}
+                    onClick={() => setReloadNonce((n) => n + 1)}
                   >
-                    External
+                    <RefreshIcon size={14} /> Reload
                   </button>
-                ) : null}
-                <button
-                  type="button"
-                  className="reload-btn"
-                  onClick={() => setReloadNonce((n) => n + 1)}
-                >
-                  <RefreshIcon size={14} /> Reload
-                </button>
+                </div>
+              </div>
+              <div className="chip-scroll tight">
+                {servers.map((srv, idx) => (
+                  <button
+                    key={`${srv.name}-${idx}`}
+                    type="button"
+                    className={`filter-pill sm${serverIndex === idx ? " active" : ""}`}
+                    onClick={() => {
+                      setServerIndex(idx);
+                      setReloadNonce(0);
+                    }}
+                  >
+                    {srv.name || `Server ${idx + 1}`}
+                  </button>
+                ))}
               </div>
             </div>
-            <div className="chip-scroll">
-              {servers.map((srv, idx) => (
-                <button
-                  key={`${srv.name}-${idx}`}
-                  type="button"
-                  className={`filter-pill${serverIndex === idx ? " active" : ""}`}
-                  onClick={() => {
-                    setServerIndex(idx);
-                    setReloadNonce(0);
-                  }}
-                >
-                  {srv.name || `Server ${idx + 1}`}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        <div className="control-block">
-          <div className="control-label">Video Quality</div>
-          <div className="quality-grid">
-            {QUALITIES.map((q) => (
-              <button
-                key={q.id}
-                type="button"
-                className={`quality-btn${quality === q.id ? " active" : ""}`}
-                onClick={() => handleQualityChange(q.id)}
-              >
-                <strong>{q.label}</strong>
-                <span>{q.sub}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="btn-outline-full"
-          onClick={() => onOpenDetail(animeId)}
-        >
-          Title Details &amp; Episodes
-        </button>
-
-        {seasons.length > 1 ? (
           <div className="control-block">
-            <div className="control-label">Seasons</div>
-            <div className="chip-scroll">
-              <button
-                type="button"
-                className={`filter-pill${
-                  selectedSeason === "All" ? " active" : ""
-                }`}
-                onClick={() => setSelectedSeason("All")}
-              >
-                All Seasons ({episodes.length})
-              </button>
-              {seasons.map((s) => (
+            <div className="control-label">Video Quality</div>
+            <div className="quality-grid">
+              {QUALITIES.map((q) => (
                 <button
-                  key={s}
+                  key={q.id}
                   type="button"
-                  className={`filter-pill${
-                    selectedSeason === s ? " active" : ""
-                  }`}
-                  onClick={() => setSelectedSeason(s)}
+                  className={`quality-btn${quality === q.id ? " active" : ""}`}
+                  onClick={() => handleQualityChange(q.id)}
                 >
-                  {s}
+                  <strong>{q.label}</strong>
+                  <span>{q.sub}</span>
                 </button>
               ))}
             </div>
           </div>
-        ) : null}
 
-        <div className="control-block">
-          <div className="control-label-row">
-            <span className="control-label">
-              Episodes ({visibleEpisodes.length})
-            </span>
-            {episodes.length > 15 ? (
-              <input
-                id="ep-mini-search"
-                name="episodeSearch"
-                type="search"
-                aria-label="Filter episodes"
-                className="ep-mini-search"
-                placeholder="Ep #"
-                value={epFilter}
-                onChange={(e) => setEpFilter(e.target.value)}
-              />
-            ) : null}
-          </div>
-          <div className="episodes-grid">
-            {visibleEpisodes.map(({ ep, idx }) => (
-              <button
-                key={`${ep.key}-${idx}`}
-                type="button"
-                className={`ep-tile${idx === epIndex ? " active" : ""}`}
-                onClick={() => {
-                  setEpIndex(idx);
-                  setServerIndex(0);
-                  setReloadNonce(0);
-                }}
-              >
-                <span className="ep-num">
-                  {episodes.length === 1 && /movie/i.test(ep.label || "")
-                    ? "Movie"
-                    : ep.number}
+          <button
+            type="button"
+            className="btn-outline-full"
+            onClick={() => onOpenDetail(animeId)}
+          >
+            Title Details &amp; Episodes
+          </button>
+
+          {seasons.length > 1 ? (
+            <div className="control-block">
+              <div className="control-label">Seasons</div>
+              <div className="chip-scroll tight">
+                <button
+                  type="button"
+                  className={`filter-pill sm${
+                    selectedSeason === "All" ? " active" : ""
+                  }`}
+                  onClick={() => setSelectedSeason("All")}
+                >
+                  All Seasons ({episodes.length})
+                </button>
+                {seasons.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`filter-pill sm${
+                      selectedSeason === s ? " active" : ""
+                    }`}
+                    onClick={() => setSelectedSeason(s)}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {episodes.length > 0 ? (
+            <div className="control-block">
+              <div className="control-label-row">
+                <span className="control-label">
+                  Episodes ({visibleEpisodes.length})
                 </span>
-              </button>
-            ))}
-          </div>
-          <p className="player-tip">
-            Tip: Ad-blocker is active. If a server takes a moment, switch Server above.
-          </p>
+                {episodes.length > 15 ? (
+                  <input
+                    id="ep-mini-search"
+                    name="episodeSearch"
+                    type="search"
+                    aria-label="Filter episodes"
+                    className="ep-mini-search"
+                    placeholder="Ep #"
+                    value={epFilter}
+                    onChange={(e) => setEpFilter(e.target.value)}
+                  />
+                ) : null}
+              </div>
+              <div className="episodes-grid">
+                {visibleEpisodes.map(({ ep, idx }) => (
+                  <button
+                    key={`${ep.key}-${idx}`}
+                    type="button"
+                    className={`ep-tile${idx === epIndex ? " active" : ""}`}
+                    onClick={() => {
+                      setEpIndex(idx);
+                      setServerIndex(
+                        pickBestServerIndexForLang(ep.servers || [], audioLang)
+                      );
+                      setReloadNonce(0);
+                    }}
+                  >
+                    <span className="ep-num">
+                      {episodes.length === 1 && /movie/i.test(ep.label || "")
+                        ? "Movie"
+                        : ep.number}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="player-tip">
+                Tip: Tap Fullscreen above for wide landscape playback. Use the Audio menu inside the video player to switch Hindi / English / Japanese dubs.
+              </p>
+            </div>
+          ) : null}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

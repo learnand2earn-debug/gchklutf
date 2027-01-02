@@ -106,11 +106,10 @@ public class VaultDownloadActivity extends Activity {
             if (captured || downloadUrl == null || downloadUrl.isEmpty()) return;
             captured = true;
             String cookies = CookieManager.getInstance().getCookie(downloadUrl);
-            Intent data = new Intent();
-            data.putExtra("downloadUrl", downloadUrl);
-            data.putExtra("cookies", cookies != null ? cookies : "");
-            data.putExtra("referer", webView.getUrl() != null ? webView.getUrl() : "");
-            setResult(Activity.RESULT_OK, data);
+            String ref = webView.getUrl() != null ? webView.getUrl() : "";
+            if (OfflineVaultPlugin.activeInstance != null) {
+                OfflineVaultPlugin.activeInstance.resumeFromVaultMirror(downloadUrl, ref, cookies != null ? cookies : "");
+            }
             finish();
         });
 

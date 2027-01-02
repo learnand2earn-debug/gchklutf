@@ -29,6 +29,7 @@ public class MainActivity extends BridgeActivity {
     private View customVideoView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private int originalSystemUiVisibility;
+    private boolean appFullscreenActive = false;
 
     private static final List<String> BLOCKED_AD_FRAGMENTS = Arrays.asList(
         "otakumediapanda.bond",
@@ -67,6 +68,29 @@ public class MainActivity extends BridgeActivity {
         return false;
     }
 
+    public void setAppFullscreen(boolean enabled) {
+        runOnUiThread(() -> {
+            appFullscreenActive = enabled;
+            if (enabled) {
+                originalSystemUiVisibility = getWindow().getDecorView().getSystemUiVisibility();
+                getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                );
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+            } else {
+                getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_VISIBLE
+                );
+                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            }
+        });
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GoogleAuthPlugin.class);
@@ -75,12 +99,18 @@ public class MainActivity extends BridgeActivity {
 
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0d0f14"));
 
-        // Hardware Back button exits fullscreen landscape video cleanly first
+        // Hardware Back exits fullscreen landscape video cleanly first!
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
                 if (customVideoView != null) {
                     exitFullscreenVideo();
+                } else if (appFullscreenActive) {
+                    setAppFullscreen(false);
+                    WebView wv = getBridge() != null ? getBridge().getWebView() : null;
+                    if (wv != null) {
+                        wv.evaluateJavascript("window.dispatchEvent(new Event('ninianimenox:exit-fullscreen'));", null);
+                    }
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -102,7 +132,6 @@ public class MainActivity extends BridgeActivity {
             settings.setSupportMultipleWindows(true);
             settings.setJavaScriptCanOpenWindowsAutomatically(false);
 
-            // Present clean Chrome Mobile User-Agent (remove "; wv)" WebView flag)
             String defaultUa = settings.getUserAgentString();
             if (defaultUa != null && !defaultUa.isEmpty()) {
                 String cleanUa = defaultUa
@@ -111,14 +140,12 @@ public class MainActivity extends BridgeActivity {
                 settings.setUserAgentString(cleanUa);
             }
 
-            // Enable 1st & 3rd-party cookies so cross-origin HLS players play seamlessly
             CookieManager cookieManager = CookieManager.getInstance();
             cookieManager.setAcceptCookie(true);
             cookieManager.setAcceptThirdPartyCookies(webView, true);
 
             webView.setBackgroundColor(Color.parseColor("#0d0f14"));
 
-            // Network-level ad blocker + live HLS/MP4 stream capture for 1-click private vault downloads
             webView.setWebViewClient(new BridgeWebViewClient(getBridge()) {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -141,7 +168,6 @@ public class MainActivity extends BridgeActivity {
             webView.setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
                 @Override
                 public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                    // Block popunder ad windows so tapping Play starts video on the 1st click
                     return false;
                 }
 

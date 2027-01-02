@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
 import type {
   DownloadProgressEvent,
   MobileAnimeDetail,
@@ -6,7 +7,27 @@ import type {
   OfflineVaultItem,
 } from "../types";
 
+export type AudioLangId =
+  | "Hindi"
+  | "Urdu"
+  | "English"
+  | "Japanese"
+  | "Tamil"
+  | "Telugu"
+  | "Multi-Audio";
+
+export const AUDIO_LANGUAGES: { id: AudioLangId; label: string; native: string }[] = [
+  { id: "Hindi", label: "Hindi", native: "हिन्दी" },
+  { id: "Urdu", label: "Urdu", native: "اردو" },
+  { id: "English", label: "English", native: "ENG" },
+  { id: "Japanese", label: "Japanese", native: "日本語" },
+  { id: "Tamil", label: "Tamil", native: "தமிழ்" },
+  { id: "Telugu", label: "Telugu", native: "తెలుగు" },
+  { id: "Multi-Audio", label: "Multi", native: "ALL" },
+];
+
 interface OfflineVaultPluginInterface {
+  setFullscreen(opts: { enabled: boolean }): Promise<void>;
   listDownloads(): Promise<{ items: OfflineVaultItem[]; totalBytes: number }>;
   startDownload(opts: {
     key: string;
@@ -16,11 +37,11 @@ interface OfflineVaultPluginInterface {
     poster: string;
     quality: string;
     dub: string;
-    directUrl: string;
-    embedUrl: string;
-    fallbackUrl: string;
+    directUrls: string[];
+    embedUrls: string[];
+    fallbackUrls: string[];
     useCaptured?: boolean;
-  }): Promise<{ started: boolean; mode?: string; cancelled?: boolean }>;
+  }): Promise<{ started: boolean; cancelled?: boolean }>;
   cancelDownload(opts: { key: string }): Promise<void>;
   deleteDownload(opts: { key: string }): Promise<void>;
   clearAllDownloads(): Promise<void>;
@@ -36,9 +57,54 @@ const OfflineVaultPlugin = registerPlugin<OfflineVaultPluginInterface>("OfflineV
 const isAndroid = () =>
   Capacitor.isNativePlatform() && Capacitor.getPlatform() === "android";
 
-// Web preview storage fallback so desktop preview can also test the Netflix Downloads UI cleanly
+const LANG_KEY = "ninianimenox_audio_lang_v1";
 const WEB_VAULT_KEY = "ninianimenox_web_vault_v1";
 const webListeners = new Set<(ev: DownloadProgressEvent) => void>();
+
+export async function setNativeFullscreen(enabled: boolean): Promise<void> {
+  if (isAndroid()) {
+    try {
+      await OfflineVaultPlugin.setFullscreen({ enabled });
+      return;
+    } catch {}
+  }
+  try {
+    if (enabled && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    } else if (!enabled && document.fullscreenElement && document.exitFullscreen) {
+      await document.exitFullscreen();
+    }
+  } catch {}
+}
+
+export async function loadPreferredLanguage(): Promise<AudioLangId> {
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const { value } = await Preferences.get({ key: LANG_KEY });
+      if (value && AUDIO_LANGUAGES.some((l) => l.id === value)) {
+        return value as AudioLangId;
+      }
+    }
+  } catch {}
+  try {
+    const raw = localStorage.getItem(LANG_KEY);
+    if (raw && AUDIO_LANGUAGES.some((l) => l.id === raw)) {
+      return raw as AudioLangId;
+    }
+  } catch {}
+  return "Hindi";
+}
+
+export async function savePreferredLanguage(lang: AudioLangId): Promise<void> {
+  try {
+    localStorage.setItem(LANG_KEY, lang);
+  } catch {}
+  try {
+    if (Capacitor.isNativePlatform()) {
+      await Preferences.set({ key: LANG_KEY, value: lang });
+    }
+  } catch {}
+}
 
 function readWebVault(): OfflineVaultItem[] {
   try {
@@ -104,54 +170,63 @@ export function subscribeDownloadProgress(
   };
 }
 
-export function resolveBestDownloadSource(opts: {
+export function resolveDownloadCandidates(opts: {
   detail?: MobileAnimeDetail | null;
   stream?: MobileStream | null;
   epIndex?: number;
   quality: string;
-  dub: string;
-}): { directUrl: string; embedUrl: string; fallbackUrl: string } {
-  const { detail, stream, epIndex = 0, quality, dub } = opts;
+  lang: string;
+}): { directUrls: string[]; embedUrls: string[]; fallbackUrls: string[] } {
+  const { detail, stream, epIndex = 0, quality, lang } = opts;
   const qLower = quality.toLowerCase();
-  const dubLower = dub.toLowerCase();
+  const langLower = lang.toLowerCase();
 
-  // Collect candidate links from detail downloads matching dub/quality preference first
-  const allLinks: { url: string; score: number }[] = [];
+  const scored: { url: string; score: number; isDirect: boolean }[] = [];
+  const seen = new Set<string>();
+
   for (const pack of detail?.downloads || []) {
     const packDub = (pack.dub || "").toLowerCase();
     const packLbl = (pack.label || "").toLowerCase();
     for (const lk of pack.links || []) {
       const url = (lk?.url || "").trim();
-      if (!url || !/^https?:\/\//i.test(url)) continue;
+      if (!url || !/^https?:\/\//i.test(url) || seen.has(url)) continue;
+      seen.add(url);
       const txt = `${packLbl} ${(lk.text || "").toLowerCase()}`;
       let score = 0;
-      if (dub !== "All" && packDub.includes(dubLower)) score += 10;
-      if (txt.includes(qLower)) score += 6;
-      if (/pixeldrain\.com\/u\//i.test(url)) score += 50;
-      else if (/\.(mp4|mkv|webm|m3u8)(\?|$)/i.test(url)) score += 60;
-      else if (/hubcloud|gdrive|drive\.google|mega\.nz|mediafire/i.test(url)) score += 5;
-      allLinks.push({ url, score });
+      if (lang !== "Multi-Audio" && (packDub.includes(langLower) || txt.includes(langLower))) {
+        score += 12;
+      }
+      if (txt.includes(qLower)) score += 8;
+      const isDirect =
+        /\.(mp4|mkv|webm|m3u8)(\?|$)/i.test(url) || /pixeldrain\.com\/u\//i.test(url);
+      if (/\.(mp4|mkv|webm|m3u8)(\?|$)/i.test(url)) score += 60;
+      else if (/pixeldrain\.com\/u\//i.test(url)) score += 45;
+      else if (/hubcloud|gdrive|drive\.google|mega\.nz|mediafire/i.test(url)) score += 15;
+      scored.push({ url, score, isDirect });
     }
   }
-  allLinks.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => b.score - a.score);
 
-  const directHit = allLinks.find(
-    (x) =>
-      /pixeldrain\.com\/u\//i.test(x.url) ||
-      /\.(mp4|mkv|webm|m3u8)(\?|$)/i.test(x.url)
-  );
+  const directUrls = scored
+    .filter((x) => x.isDirect)
+    .slice(0, 8)
+    .map((x) => x.url);
 
-  // Check stream embed URL for this episode
+  const fallbackUrls = scored
+    .filter((x) => !x.isDirect)
+    .slice(0, 8)
+    .map((x) => x.url);
+
+  // Build ordered embed URLs (Vidly HD -> VidFast HD -> NoxPlay -> PlayAPI)
   const ep = stream?.episodes?.[epIndex] || stream?.episodes?.[0];
-  const embedSrv =
-    ep?.servers?.find((s) => /vidly\.pro|vidfast\.pro|playdrive\.sbs/i.test(s.url)) ||
-    ep?.servers?.[0];
+  const embedUrls: string[] = [];
+  for (const srv of ep?.servers || []) {
+    if (srv?.url && !srv.url.includes("youtube.com") && !embedUrls.includes(srv.url)) {
+      embedUrls.push(srv.url);
+    }
+  }
 
-  return {
-    directUrl: directHit?.url || "",
-    embedUrl: embedSrv?.url || "",
-    fallbackUrl: allLinks[0]?.url || "",
-  };
+  return { directUrls, embedUrls, fallbackUrls };
 }
 
 export async function startOfflineDownload(opts: {
@@ -162,11 +237,11 @@ export async function startOfflineDownload(opts: {
   poster: string;
   quality: string;
   dub: string;
-  directUrl: string;
-  embedUrl: string;
-  fallbackUrl: string;
+  directUrls: string[];
+  embedUrls: string[];
+  fallbackUrls: string[];
   useCaptured?: boolean;
-}): Promise<{ started: boolean; mode?: string; cancelled?: boolean }> {
+}): Promise<{ started: boolean; cancelled?: boolean }> {
   if (isAndroid()) {
     return await OfflineVaultPlugin.startDownload(opts);
   }
@@ -196,7 +271,7 @@ export async function startOfflineDownload(opts: {
     writeWebVault(items);
     emit({ key: opts.key, status: "done", percent: 100, downloadedMb: 72, totalMb: 72 });
   }, 700);
-  return { started: true, mode: "web-preview" };
+  return { started: true };
 }
 
 export async function cancelOfflineDownload(key: string): Promise<void> {

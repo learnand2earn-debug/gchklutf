@@ -56,7 +56,15 @@ for (const file of ["logo.svg", "favicon.svg", "fallback.webp", "no_image.svg", 
     fs.copyFileSync(src, path.join(OUT_ASSETS, "img", file));
   }
 }
-for (const font of ["inter-latin.woff2", "montserrat-latin.woff2"]) {
+for (const font of [
+  "chakra-petch-600.woff2",
+  "chakra-petch-700.woff2",
+  "plus-jakarta-400.woff2",
+  "plus-jakarta-500.woff2",
+  "plus-jakarta-600.woff2",
+  "plus-jakarta-700.woff2",
+  "plus-jakarta-800.woff2",
+]) {
   const src = path.join(SRC_ASSETS, "fonts", font);
   if (fs.existsSync(src)) {
     fs.copyFileSync(src, path.join(OUT_ASSETS, "fonts", font));

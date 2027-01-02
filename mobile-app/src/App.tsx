@@ -29,11 +29,22 @@ import {
   playOfflineDownload,
   subscribeDownloadProgress,
 } from "./lib/offlineVault";
+import {
+  applyLiveUpdate,
+  checkForLiveUpdate,
+  getAppVersionInfo,
+  requestUpdateNotifications,
+  subscribeOtaProgress,
+  type AppVersionInfo,
+  type OtaProgressEvent,
+  type UpdateCheckResult,
+} from "./lib/liveUpdater";
 import { AuthGate } from "./components/AuthGate";
 import { AnimeCard } from "./components/AnimeCard";
 import { DetailView } from "./components/DetailView";
 import { WatchPlayerView } from "./components/WatchPlayerView";
 import { SafePoster } from "./components/SafePoster";
+import { UpdateModal } from "./components/UpdateModal";
 import {
   BookmarkIcon,
   CloseIcon,
@@ -43,6 +54,7 @@ import {
   LogoutIcon,
   PlayCircleIcon,
   PlaySolidIcon,
+  RefreshIcon,
   SearchIcon,
   ShuffleIcon,
   StarIcon,
@@ -65,6 +77,18 @@ export default function App() {
   const [activeProgress, setActiveProgress] = useState<
     Record<string, DownloadProgressEvent>
   >({});
+
+  // Live OTA Self-Updater State
+  const [versionInfo, setVersionInfo] = useState<AppVersionInfo>({
+    versionName: "1.1.0",
+    otaVersion: 1,
+    hasOtaBundle: false,
+  });
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [applyingUpdate, setApplyingUpdate] = useState(false);
+  const [otaProgress, setOtaProgress] = useState<OtaProgressEvent | null>(null);
 
   // Navigation stack
   const [stack, setStack] = useState<ScreenRoute[]>([{ kind: "tab", tab: "home" }]);
@@ -147,8 +171,71 @@ export default function App() {
       }
     });
 
-    return unsub;
+    const unsubOta = subscribeOtaProgress((ev) => {
+      setOtaProgress(ev);
+      if (ev.stage === "error") {
+        setApplyingUpdate(false);
+        showToast(ev.message || "Update failed — please try again");
+      }
+    });
+
+    getAppVersionInfo().then(setVersionInfo).catch(() => {});
+
+    return () => {
+      unsub();
+      unsubOta();
+    };
   }, [refreshVault, showToast]);
+
+  // Ask Android 13+ notification permission & auto-check for OTA updates once signed in
+  useEffect(() => {
+    if (!user) return;
+    requestUpdateNotifications().catch(() => {});
+    checkForLiveUpdate(true)
+      .then((res) => {
+        if (res.updateAvailable) {
+          setAvailableUpdate(res);
+          setShowUpdateModal(true);
+        }
+      })
+      .catch(() => {});
+  }, [user]);
+
+  const handleManualUpdateCheck = useCallback(async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkForLiveUpdate(false);
+      if (res.updateAvailable) {
+        setAvailableUpdate(res);
+        setShowUpdateModal(true);
+      } else {
+        showToast(`You are on the latest version (v${res.currentVersion})`);
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, [showToast]);
+
+  const handleApplyUpdate = useCallback(async () => {
+    if (!availableUpdate?.bundleUrl || !availableUpdate.latestOtaVersion) return;
+    setApplyingUpdate(true);
+    setOtaProgress({
+      stage: "downloading",
+      percent: 8,
+      message: "Starting in-app update...",
+    });
+    try {
+      await applyLiveUpdate({
+        bundleUrl: availableUpdate.bundleUrl,
+        otaVersion: availableUpdate.latestOtaVersion,
+        versionName: availableUpdate.latestVersion || versionInfo.versionName,
+      });
+    } catch (e) {
+      setApplyingUpdate(false);
+      setOtaProgress(null);
+      showToast(e instanceof Error ? e.message : "Update failed");
+    }
+  }, [availableUpdate, versionInfo.versionName, showToast]);
 
   // Hardware Android Back button handler
   useEffect(() => {
@@ -520,6 +607,19 @@ export default function App() {
       </header>
 
       <main className="m-main">
+        {availableUpdate?.updateAvailable && !showUpdateModal ? (
+          <button
+            type="button"
+            className="update-top-banner"
+            onClick={() => setShowUpdateModal(true)}
+          >
+            <RefreshIcon size={15} />
+            <span>
+              Update Available (v{availableUpdate.latestVersion}) — Tap to update inside app!
+            </span>
+          </button>
+        ) : null}
+
         {/* === HOME TAB === */}
         {activeTab === "home" ? (
           <div className="tab-view">
@@ -1172,6 +1272,31 @@ export default function App() {
               )}
             </section>
 
+            {/* Live OTA Auto-Update Control Card */}
+            <section className="update-profile-card">
+              <div className="update-profile-info">
+                <strong>App Updates (Auto-Sync)</strong>
+                <span>
+                  Installed: v{versionInfo.versionName} (Build #{versionInfo.otaVersion}) · Updates apply inside this app without re-installing APK
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn-check-update"
+                disabled={checkingUpdate}
+                onClick={() => void handleManualUpdateCheck()}
+              >
+                <RefreshIcon size={15} />
+                <span>
+                  {checkingUpdate
+                    ? "Checking..."
+                    : availableUpdate?.updateAvailable
+                    ? `Install v${availableUpdate.latestVersion}`
+                    : "Check for Updates"}
+                </span>
+              </button>
+            </section>
+
             <button
               type="button"
               className="btn-signout"
@@ -1182,7 +1307,7 @@ export default function App() {
             </button>
 
             <div className="app-version-foot">
-              NiniAnimeNox Android App v1.0.0 · Private Offline Vault Enabled
+              NiniAnimeNox Android App v{versionInfo.versionName} · Live OTA Self-Updater Active
             </div>
           </div>
         ) : null}
@@ -1236,6 +1361,16 @@ export default function App() {
           <span>Profile</span>
         </button>
       </nav>
+
+      {showUpdateModal && availableUpdate?.updateAvailable ? (
+        <UpdateModal
+          update={availableUpdate}
+          progress={otaProgress}
+          applying={applyingUpdate}
+          onApply={() => void handleApplyUpdate()}
+          onDismiss={() => setShowUpdateModal(false)}
+        />
+      ) : null}
 
       {toast ? <div className="app-toast">{toast}</div> : null}
     </div>

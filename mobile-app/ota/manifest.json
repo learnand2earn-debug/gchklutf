@@ -1,0 +1,8 @@
+{
+  "otaVersion": 1,
+  "versionName": "1.1.0",
+  "publishedAt": "2027-01-02T06:12:17.545Z",
+  "sizeKb": 572,
+  "releaseNotes": "NiniAnimeNox v1.1.0: Designer Chakra Petch + Plus Jakarta Sans typography and Live OTA Self-Updater.",
+  "bundleUrl": "https://raw.githubusercontent.com/learnand2earn-debug/gchklutf/main/mobile-app/ota/bundle.zip"
+}

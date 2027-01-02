@@ -95,8 +95,10 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(GoogleAuthPlugin.class);
         registerPlugin(OfflineVaultPlugin.class);
+        registerPlugin(LiveUpdaterPlugin.class);
         super.onCreate(savedInstanceState);
 
+        LiveUpdaterPlugin.scheduleBackgroundChecks(this);
         getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0d0f14"));
 
         // Hardware Back exits fullscreen landscape video cleanly first!
@@ -150,6 +152,11 @@ public class MainActivity extends BridgeActivity {
                 @Override
                 public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                     String reqUrl = request.getUrl().toString();
+                    // Serve Live OTA updated assets seamlessly over APK baseline
+                    WebResourceResponse otaResp = LiveUpdaterPlugin.serveOtaOverride(MainActivity.this, reqUrl);
+                    if (otaResp != null) {
+                        return otaResp;
+                    }
                     if (isBlockedAdUrl(reqUrl)) {
                         return new WebResourceResponse(
                             "text/plain",
